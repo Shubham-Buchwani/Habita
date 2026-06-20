@@ -1,0 +1,1773 @@
+FRONTEND SPECIFICATION DOCUMENT  v1.0
+SocietyOS
+Design System &
+Integration Spec
+PRODUCT
+Housing Society Management Platform
+PLATFORMS
+React Native + Next.js
+TOKENS
+v1.0 — AI-Native, Trust-Forward
+FOR
+Engineering & Design Teams
+Table of Contents
+1.
+Design Philosophy & Brand DNA
+2.
+Color System
+3.
+Typography System
+4.
+Spacing & Layout Grid
+5.
+Component Library
+    • 5.1 Buttons
+    • 5.2 Input Fields
+    • 5.3 Cards
+    • 5.4 Modals & Sheets
+    • 5.5 Navigation
+    • 5.6 Badges & Tags
+    • 5.7 Alerts & Toasts
+    • 5.8 Form Elements
+6.
+Iconography & Imagery
+7.
+Motion & Animation
+8.
+Screen-by-Screen UI Spec
+9.
+API & Integration Specification
+    • 9.1 Supabase Auth (OTP)
+    • 9.2 Razorpay Payments
+    • 9.3 Meta WhatsApp Business Cloud API
+    • 9.4 Anthropic Claude API (AI Assistant)
+    • 9.5 Firebase Cloud Messaging (Push Notifications)
+    • 9.6 AWS S3 / Supabase Storage (Files)
+    • 9.7 pgvector / RAG Pipeline
+10.
+Error Handling & Empty States
+11.
+Accessibility Standards
+12.
+Responsive Breakpoints
+SECTION 01
+1. Design Philosophy & Brand DNA
+SocietyOS is built for trust. Its users include 55-year-old committee secretaries managing their housing society's
+finances alongside their day jobs, and first-time tenants who need to pay rent and file a leaking tap complaint
+without reading a manual. The design must project institutional credibility — like a well-run government portal —
+while being as effortless as a chat app.
+Principle
+Implication
+Conversational-First
+AI chat is a primary navigation method, not a buried feature. The home screen
+gives equal prominence to the assistant as to dues/complaints.
+Trust Over Delight
+Color, typography, and spacing signal reliability. We use electric indigo (not a
+startup teal or a playful orange) because it reads as professional and modern
+simultaneously.
+One-Tap Core Actions
+Paying dues, filing a complaint, checking status: never more than 2 taps from
+home. Progressive disclosure hides complexity until needed.
+Low-Literacy Friendly
+Icon + text labels always (never icon-only). Minimum 16sp body text. Large tap
+targets (48dp minimum). Plain-language copy with zero jargon.
+Offline-Tolerant
+UI queues actions optimistically when offline and syncs on reconnect. Especially
+critical for the security guard app in Phase 2.
+Multilingual by Design
+All strings are externalized from day one. No hardcoded English copy anywhere in
+components. RTL-ready layout system.
+SECTION 02
+2. Color System
+The palette is anchored by Electric Indigo — a color that sits between corporate blue and consumer purple,
+communicating both authority and modernity. Every color token has a defined semantic role; no raw hex codes
+appear in component code.
+2.1 Primary Palette
+#1A1A2E
+Ink / Near-Black
+Body text, headings, high-contrast elements
+#4361EE
+Electric Indigo
+Primary CTAs, links, active states, focus rings
+#3A86FF
+Sky Blue
+Secondary actions, info states, AI chat bubbles
+#F7F8FC
+Surface White
+Page backgrounds, card surfaces
+#FFFFFF
+Pure White
+Input backgrounds, modal surfaces, elevated cards
+#EEF2FF
+Indigo Tint
+Hover states, selected row backgrounds, code blocks
+2.2 Semantic / Status Colors
+#06D6A0
+Mint Green / Success
+Payment confirmed, complaint resolved, online status
+#FFB703
+Amber / Warning
+Due date approaching, pending approval, SLA risk
+#EF476F
+Coral Red / Danger
+Overdue dues, failed payment, escalated complaint
+#6B7280
+Cool Grey / Muted
+Secondary text, disabled states, placeholders
+#E5E7EB
+Border Grey
+Dividers, input borders, table grid lines
+2.3 Dark Mode Tokens
+Dark mode uses a separate token map. The same semantic token names map to different hex values at
+runtime. Key mappings:
+Token
+Light Mode
+Dark Mode
+Usage
+--color-surface
+#F7F8FC
+#0F1117
+Page / screen background
+--color-surface-raised
+#FFFFFF
+#1A1D27
+Cards, modals
+--color-text-primary
+#1A1A2E
+#F1F5F9
+Body text
+--color-text-secondary
+#6B7280
+#94A3B8
+Subtitles, captions
+--color-border
+#E5E7EB
+#2D3141
+Dividers, input outlines
+--color-accent
+#4361EE
+#6381FF
+Primary accent (slightly lighter for dark
+bg)
+SECTION 03
+3. Typography System
+3.1 Typeface Selection
+Display / Headings
+Inter — Variable weight, humanist sans-serif. Chosen for legibility at
+small sizes on mobile screens, native feel on Android/iOS, and strong
+Hindi/Devanagari companion availability.
+Body / UI
+Inter (400, 500) — Same family for cohesion. Variable font file reduces
+bundle size vs loading multiple weights.
+Monospace (code/IDs)
+JetBrains Mono — Used for transaction IDs, ticket numbers, OTP
+input, and code blocks. Distinguishes data from prose clearly.
+Hindi / Regional
+Noto Sans Devanagari — Loaded as a fallback font; activated when
+language = 'hi'. Matches Inter's x-height closely for seamless inline
+bilingual text.
+Emoji
+System emoji stack — Never custom emoji fonts. OS-native rendering
+ensures cultural familiarity.
+3.2 Type Scale (Mobile-First)
+Token
+Size (sp/px)
+Weight
+Line Height
+Usage
+--text-display
+28sp
+700
+36px
+Screen hero titles, onboarding
+headings
+--text-h1
+22sp
+700
+30px
+Section headers on home screen
+--text-h2
+18sp
+600
+26px
+Card headings, modal titles
+--text-h3
+15sp
+600
+22px
+Sub-section labels, form group
+headers
+--text-body-lg
+16sp
+400
+24px
+Primary body, complaint descriptions
+--text-body
+14sp
+400
+21px
+Secondary body, notice content
+--text-body-sm
+13sp
+400
+20px
+Captions, timestamps, metadata
+--text-label
+12sp
+500
+16px
+Input labels, badge text
+--text-micro
+11sp
+500
+14px
+Legal copy, receipt footers only
+--text-mono
+13sp
+400
+20px
+Transaction IDs, ticket numbers, OTPs
+3.3 Type Rules
+• Sentence case everywhere — never ALL CAPS in body copy or button labels (except badge abbreviations like
+'OTP', 'UPI', 'PDF').
+• Never use font-weight below 400 on screen. Thin weights render poorly at small sizes on Android.
+• Minimum body text: 14sp on mobile, 14px on web. Accessibility target: 16sp for primary reading content.
+• Line length: 60–75 characters for body text. Constrain container width on wide screens accordingly.
+• Letter-spacing: 0 for body, +0.02em for uppercase labels/badges only.
+• Hindi text at same size as English equivalent — Noto Sans Devanagari has slightly taller glyphs, so line-height
+auto-adjustment is handled by the font token system.
+SECTION 04
+4. Spacing & Layout Grid
+4.1 Base Unit & Scale
+All spacing uses an 8dp base grid. This aligns with Material Design's grid and ensures pixel-perfect rendering on
+both mdpi (160dpi) and xxxhdpi (640dpi) Android devices.
+Token
+Value
+Usage
+--space-1
+4dp
+Micro gaps: icon-to-label, inline tag padding
+--space-2
+8dp
+Internal component padding (badges, chips)
+--space-3
+12dp
+Compact item padding (list items, table cells)
+--space-4
+16dp
+Standard card padding, input internal padding
+--space-5
+20dp
+Section spacing within a card
+--space-6
+24dp
+Card-to-card gap, modal section padding
+--space-8
+32dp
+Major section separators on screen
+--space-10
+40dp
+Hero section padding, onboarding vertical rhythm
+--space-12
+48dp
+Bottom safe area inset (tab bar clearance)
+--space-16
+64dp
+Illustration/empty state top margin
+4.2 Mobile Layout Grid
+Columns
+4 columns
+Gutter
+16dp (--space-4) between columns
+Margin
+20dp (--space-5) horizontal screen margin
+Safe Areas
+Respect iOS notch/Dynamic Island + Android status bar. Use
+react-native-safe-area-context.
+Content max-w
+Mobile: full width. Tablet: max 600dp centered. Web dashboard: max
+1280px, 3-column at ≥1024px.
+4.3 Border Radius Scale
+Token
+Value
+Applied To
+--radius-sm
+6dp
+Badges, tags, code blocks
+--radius-md
+10dp
+Inputs, small buttons, list items
+--radius-lg
+16dp
+Cards, bottom sheets
+--radius-xl
+24dp
+Modals, full-screen sheets
+--radius-full
+9999dp
+Pill buttons, avatar circles, FABs
+SECTION 05
+5. Component Library
+5.1 Buttons
+Variant
+Background
+Text Color
+Border
+Use Case
+Primary
+#4361EE
+#FFFFFF
+None
+Pay Now, Submit Complaint, Send
+Notice
+Secondary
+#EEF2FF
+#4361EE
+1px
+#C7D2FE
+Cancel, View Details, Back
+Danger
+#FEF2F2
+#EF476F
+1px
+#FECDD3
+Delete, Reject, Flag
+Ghost
+Transparent
+#4361EE
+None
+Inline actions, filter chips
+Disabled
+#F3F4F6
+#9CA3AF
+None
+Any locked action
+Loading
+#4361EE
+#FFFFFF
+None
+Post-tap state, shows spinner
+Icon-only
+#EEF2FF
+#4361EE
+None
+Toolbar actions, FAB variants
+WhatsApp
+#25D366
+#FFFFFF
+None
+WhatsApp-specific CTAs
+Min Height
+48dp (all interactive elements — WCAG 2.5.5 target size)
+Padding
+Horizontal: 20dp / Vertical: 13dp for standard; 16dp/10dp for compact
+Font
+--text-label (12sp, weight 600) or --text-body (14sp, weight 600) for
+full-width
+Border Radius
+--radius-full for pill style (primary CTA); --radius-md for inline/compact
+Focus Ring
+3px offset, #4361EE, 2px width — visible on keyboard/tab navigation
+Haptic
+Light haptic feedback on primary button tap (iOS:
+UIImpactFeedbackGenerator.light)
+States
+default → hover (darken 8%) → pressed (darken 15%) → focused
+(ring) → disabled → loading
+5.2 Input Fields
+Variant
+Border (default)
+Border (focus)
+Border (error)
+Notes
+Text Input
+1.5px #E5E7EB
+2px #4361EE
+2px #EF476F
+Standard single-line
+OTP Input
+1.5px #E5E7EB
+2px #4361EE
+2px #EF476F
+6 equal boxes, JetBrains
+Mono font, numeric
+keyboard
+Textarea
+1.5px #E5E7EB
+2px #4361EE
+2px #EF476F
+Min 4 rows, max 8 before
+scroll
+Search Input
+None
+1px #4361EE
+N/A
+Filled bg #EEF2FF, search
+icon left
+Select / Picker
+1.5px #E5E7EB
+2px #4361EE
+2px #EF476F
+Native picker on mobile;
+custom on web
+Phone Input
+1.5px #E5E7EB
+2px #4361EE
+2px #EF476F
++91 prefix fixed, numeric
+only
+Amount Input
+1.5px #E5E7EB
+2px #4361EE
+2px #EF476F
+I prefix, numeric keyboard
+with decimal
+File Upload
+1.5px dashed
+#C7D2FE
+2px #4361EE
+2px #EF476F
+Tap to attach; drag+drop
+on web
+Label Position
+Above input, 4dp gap, --text-label weight 500, color #1A1A2E
+Placeholder
+--text-body, color #9CA3AF. Always describes the expected value, not
+the label.
+Helper Text
+Below input, 4dp gap, --text-body-sm, color #6B7280
+Error Text
+Below input, 4dp gap, --text-body-sm, color #EF476F, with I icon
+prefix
+Success State
+Border turns #06D6A0, checkmark icon appears right-side of input
+Height
+52dp standard; 48dp compact (e.g., search bar in header)
+Border Radius
+--radius-md (10dp)
+Background
+#FFFFFF (default); #F9FAFB (filled/read-only)
+5.3 Cards
+Card Type
+Description
+Shadow
+Key Fields
+Complaint Card
+Used in complaint list. Shows category
+icon, title, status badge, and time-ago.
+0 1px 3px
+rgba(0,0,0,0.08)
+category_icon, title,
+status, created_at,
+urgency_badge
+Payment Due Card
+Prominent card on home screen if dues
+exist. High visual priority (accent left
+border).
+0 4px 16px rgba(6
+7,97,238,0.12)
+amount_due,
+due_date,
+overdue_flag,
+pay_now_button
+Notice Card
+Feed item for notices. Read/unread state
+changes opacity and dot indicator.
+0 1px 3px
+rgba(0,0,0,0.06)
+title, category_tag,
+time_ago,
+unread_dot, acknow
+ledgement_cta
+Amenity Booking
+Card
+Shows amenity name, booked slot,
+cancellation option.
+0 1px 3px
+rgba(0,0,0,0.06)
+amenity_name,
+slot_time, status,
+cancel_button
+Summary Metric
+Card
+Dashboard stat card (web). Large
+number, label, trend delta.
+0 2px 8px
+rgba(0,0,0,0.07)
+metric_value,
+metric_label,
+trend_arrow,
+trend_delta
+AI Chat Bubble
+Message bubble in AI conversation. User
+right-aligned (accent bg), AI left-aligned
+(white).
+None
+message_text,
+timestamp,
+sender_type
+Event Card
+Upcoming event preview with RSVP
+toggle.
+0 1px 4px
+rgba(0,0,0,0.07)
+event_name,
+date_time, location,
+rsvp_count,
+rsvp_button
+Card Padding
+16dp (--space-4) all sides; 20dp for summary metric cards
+Border Radius
+--radius-lg (16dp) for all cards
+Background
+#FFFFFF with subtle border 1px #E5E7EB on web; shadow preferred
+on mobile
+Pressed State
+Scale 0.98 + slight shadow reduction over 120ms
+Overdue Cards
+Left border accent: 4dp solid #EF476F for overdue payment/escalated
+complaint
+Loading Skeleton
+Shimmer animation (#F3F4F6 → #E5E7EB, 1.5s loop) while data
+fetches
+5.4 Modals & Bottom Sheets
+Mobile — Bottom Sheet
+Slides up from bottom. Drag handle at top (40×4dp pill). Fully
+dismissible by swipe. Used for: filters, action menus, quick payment
+confirmation.
+Mobile — Full-screen Modal
+Pushes as a new stack screen. Used for: complaint filing, notice detail,
+AI chat. Has a back arrow top-left.
+Web — Centered Modal
+Max-width 560px, centered, 24dp padding. Backdrop: rgba(0,0,0,0.5)
+blur(4px). Used for: confirmation dialogs, payment result, NOC
+approval.
+Backdrop
+Tap outside to dismiss (unless confirmatory action required). Animated
+fade 200ms.
+Header
+Title (--text-h2), optional subtitle, close X button top-right (always
+present on non-confirmatory modals).
+Footer / Actions
+Sticky footer for CTA buttons. Always ends with Primary CTA right,
+secondary/cancel left. Min height 72dp.
+Scroll
+Content scrolls; header and footer are sticky.
+Nested Sheets
+Avoid. Max one bottom sheet open at a time.
+5.5 Navigation Patterns
+Resident App — Bottom Tab Bar
+Tab
+Icon
+Badge
+Default Screen
+Home
+home-outline
+Pending dues count (if >0)
+Home dashboard
+Complaints
+tool-outline
+Open complaints count
+Complaint list
+Pay
+credit-card-outline
+Overdue badge (red dot)
+Dues & payments
+Notices
+bell-outline
+Unread notice count
+Notice feed
+Assistant
+message-circle
+None
+AI chat screen
+Tab Bar Height
+64dp + safe area inset
+Active State
+Icon fills, label turns #4361EE, subtle 4dp indicator dot above
+Badge
+Filled circle #EF476F, white number, --text-micro, max '99+'
+Haptic
+Light selection haptic on tab switch
+Committee Dashboard — Web Sidebar
+Item
+Icon
+Sub-items
+Overview
+grid
+—
+Complaints
+tool
+Inbox, Analytics
+Residents
+users
+Directory, Pending Approvals
+Finance
+dollar-sign
+Billing Config, Collections, Reports
+Notices
+bell
+Compose, Archive
+Events
+calendar
+Upcoming, Amenities
+Staff
+briefcase
+Staff Directory, Vendors
+Settings
+settings
+Society Profile, Roles, Integrations
+5.6 Badges & Status Tags
+Label
+Background
+Text Color
+Usage
+Submitted
+#EEF2FF
+#4361EE
+Complaint just filed
+Assigned
+#FFF7ED
+#C2410C
+Complaint assigned to vendor
+In Progress
+#FFFBEB
+#B45309
+Work underway
+Resolved
+#F0FDF4
+#15803D
+Work done, awaiting confirmation
+Closed
+#F3F4F6
+#6B7280
+Fully closed
+Escalated
+#FFF1F2
+#BE123C
+SLA breached
+Paid
+#F0FDF4
+#15803D
+Payment confirmed
+Overdue
+#FFF1F2
+#BE123C
+Payment past due
+Pending
+#FFFBEB
+#B45309
+Invoice generated, unpaid
+Urgent
+#EF476F
+#FFFFFF
+High-priority complaint
+New
+#4361EE
+#FFFFFF
+Unread notice indicator
+Shape
+--radius-sm (6dp) pill, horizontal padding 8dp, height 22dp
+Font
+--text-label, weight 600
+Dot variant
+4dp circle in matching color, used in navigation badges and list items
+for compact contexts
+5.7 Alerts & Toast Notifications
+Type
+Color
+Icon
+Duratio
+n
+Usage Example
+Success
+#F0FDF4 / border
+#BBF7D0
+check-circle
+#16A34A
+3s
+Payment successful
+Error
+#FFF1F2 / border
+#FECDD3
+x-circle #BE123C
+6s
+Payment failed — tap to
+retry
+Warning
+#FFFBEB / border
+#FDE68A
+alert-triangle
+#B45309
+5s
+Complaint SLA approaching
+Info
+#EEF2FF / border
+#C7D2FE
+info #4361EE
+4s
+Notice published to all
+residents
+Loading
+#F9FAFB / border
+#E5E7EB
+spinner #6B7280
+Persist
+Uploading photo...
+Position
+Mobile: top of screen, below status bar. Web: top-right corner.
+Animation
+Slide-in from top (mobile) or right (web), 220ms ease-out. Slide-out
+reverse.
+Stacking
+Max 3 toasts visible at once; oldest dismissed first.
+Persistence
+Errors persist until manually dismissed (critical for payment failures).
+SECTION 06
+6. Iconography & Imagery
+Icon Library
+Lucide Icons (open-source, MIT license). Consistent 2px stroke weight.
+Available as react-native-svg components and as a React package for
+web.
+Size Scale
+16dp (inline/label), 20dp (list items, buttons), 24dp (tab bar, headings),
+32dp (feature icons in cards), 48dp (empty states, onboarding
+illustrations)
+Color
+Inherits from parent text color by default. Override only when semantic
+meaning requires (e.g., #EF476F for error icon, #06D6A0 for success
+icon).
+Complaint Categories
+Plumbing: droplets | Electrical: zap | Lift: arrow-up | Security: shield |
+Housekeeping: brush | Parking: car | Other: help-circle
+Navigation Icons
+home, tool, credit-card, bell, message-circle, users, settings, file-text,
+calendar, bar-chart-2
+Illustrations
+Undraw.co illustrations (open-source, customize primary color to
+#4361EE). Used on: empty states, onboarding screens, success/error
+screens.
+Avatar Fallback
+Auto-generated initials on colored background. Color derived from user
+name hash — deterministic so same user always gets same color.
+Shape: circle.
+Society Logo
+Uploaded by committee admin. Displayed at 40×40dp in app header.
+Fallback: building icon on #EEF2FF background.
+SECTION 07
+7. Motion & Animation
+Motion is purposeful — it confirms actions, communicates state change, and provides spatial context for
+navigation. It is never decorative. All animations respect prefers-reduced-motion and the accessibility setting on
+iOS/Android.
+Motion Type
+Duration
+Easing
+Usage
+Micro interaction
+120ms
+ease-out
+Button press, checkbox toggle, tab
+switch
+Component transition
+220ms
+ease-in-out
+Toast appear, badge count change,
+card expand
+Screen push
+300ms
+ease-in-out
+Navigation stack push/pop
+Bottom sheet
+320ms
+spring (tension 65, friction
+11)
+Sheet slide-up, dismiss
+Page load skeleton
+1500ms
+ease-in-out loop
+Shimmer loading skeleton
+Success animation
+600ms
+spring
+Checkmark draw after payment,
+complaint close
+Haptic
+N/A
+N/A
+Light on toggle, medium on payment
+success
+Guiding rule: if an animation takes attention away from what the user is trying to do, remove it. The single
+'signature' motion is the payment success checkmark — a smooth SVG stroke-dasharray draw animation over
+600ms, followed by a gentle pulse of the success card. Everything else is quiet.
+SECTION 08
+8. Screen-by-Screen UI Specification
+Home Screen (Resident)
+Top Bar
+Society logo (40dp) left, resident name + unread notification bell right
+Dues Alert Banner
+Conditionally shown if dues > 0. Full-width card, coral left border,
+amount + due date + 'Pay Now' CTA. Highest visual priority on screen.
+AI Quick Entry
+Prominent text input: 'Ask me anything or describe an issue...' Opens
+full AI chat on focus. Has microphone icon for Phase 2 voice input.
+Active Complaint
+If open complaint exists: compact status card showing ticket ID,
+category, current status badge, last update time-ago.
+Latest Notice
+Single notice card preview. Unread dot indicator. Tap to expand.
+Quick Actions Grid
+2×2 grid: Pay Dues | Raise Complaint | Book Amenity | View
+Documents. Icon + label, card bg.
+Upcoming Event
+If any event in next 7 days: thin event strip with date, name, RSVP
+count.
+AI Chat Screen
+Header
+Back arrow, 'Society Assistant' title, connection status dot
+(green=online, grey=offline)
+Chat Thread
+Scrollable message list. User: right-aligned, bg #4361EE, white text. AI:
+left-aligned, bg #FFFFFF, border 1px #E5E7EB. Timestamps below
+each bubble in --text-micro.
+Typing Indicator
+Three pulsing dots in AI bubble while response generates.
+Intent Chips
+After AI detects intent, shows confirm chips: 'Create complaint ticket?'
+[Yes] [Edit] to avoid silent actions.
+Quick Replies
+Horizontally scrollable chips for common queries: 'My dues', 'Complaint
+status', 'Gym timings', 'Next event'.
+Input Bar
+Sticky bottom: text input + send button. Paperclip for photo attachment.
+Input grows up to 4 lines then scrolls.
+Offline State
+Grey banner 'Responses will be slower — checking connection' if no
+network.
+Complaint Filing Screen
+Category Picker
+Grid of category tiles (icon + label), 2-column, tap to select. Selected:
+accent border + filled bg.
+Description Input
+Textarea min 4 rows. Character counter (max 500). Helper: 'Be as
+specific as possible — include flat number and location.'
+Photo/Video Attach
+Tap-to-add grid. Shows thumbnails with remove X. Max 5 attachments.
+Shows file size.
+AI Urgency Tag
+After user types description, AI auto-assigns urgency
+(Low/Medium/High/Critical). Shows pill below description with 'AI
+assessed' caption. User can override.
+Submit Button
+Full-width primary CTA. Disabled until category + description filled.
+Confirmation Screen
+Ticket ID in --text-mono. Success illustration. 'Track this complaint' and
+'Go home' CTAs.
+Payments / Dues Screen
+Current Dues Card
+Large card: amount due (--text-display weight 700), period label, due
+date, late fee (if applicable) itemized below.
+Pay Now CTA
+Full-width primary button below dues card. Opens Razorpay checkout
+sheet.
+Payment History
+Tabbed section: 'Paid' | 'Pending' | 'Overdue'. Each item: period,
+amount, status badge, date, download receipt icon.
+Receipt Download
+PDF receipt generated on Razorpay webhook confirm. Tap to
+open/share via native share sheet.
+Auto-pay Toggle
+Settings card: enable recurring auto-pay with UPI mandate. Shows
+mandate status (Active/Paused/Not set).
+Notice Feed Screen
+Filter Bar
+Horizontally scrollable chips: All | Urgent | General | Event |
+Maintenance | Block-specific
+Notice List
+Card list, newest first. Unread: full opacity + blue dot. Read: 80%
+opacity. Pinned urgent notices always top.
+Notice Detail
+Full content with formatted text. Category badge, sent date, sent-by
+(committee name). Acknowledgement button if required.
+WhatsApp Badge
+Small WhatsApp icon on notices that were also sent via WhatsApp, so
+residents know it's the same content.
+SECTION 09
+9. API & Integration Specification
+All third-party integrations are abstracted behind an internal service layer. Frontend components never call
+third-party APIs directly. All endpoints are versioned under /api/v1/. Authentication via Bearer JWT issued by
+Supabase Auth. Tenant isolation enforced by society_id claim in JWT.
+9.1 Supabase Auth — OTP Phone Authentication
+Purpose
+Passwordless phone number login via SMS OTP. Issues JWT with
+user claims including society_id and role.
+SDK
+supabase-js v2 (web), @supabase/supabase-js (React Native via
+Expo)
+Flow
+1. User enters phone → 2. App calls signInWithOtp → 3. Supabase
+sends OTP SMS → 4. User enters OTP → 5. verifyOtp → 6. JWT +
+refresh token returned → 7. Stored in SecureStore (mobile) or httpOnly
+cookie (web)
+Token Storage
+Mobile: expo-secure-store (encrypted keychain). Web: httpOnly cookie,
+NOT localStorage.
+Refresh
+Supabase SDK auto-refreshes JWT before expiry. App must handle
+onAuthStateChange events.
+RLS
+Row Level Security policies on every Postgres table. society_id from
+JWT claim compared to table's society_id column.
+POST
+/auth/v1/otp
+Send OTP to phone number
+Request Fields
+Field
+Type
+Required
+Description
+phone
+string
+Yes
++91XXXXXXXXXX format. E.164 standard.
+channel
+string
+No
+'sms' (default) or 'whatsapp'
+Response Fields
+Field
+Type
+Description
+message_id
+string
+Supabase message ID for tracking
+error
+object|null
+Null on success. Error object with message on failure.
+Notes: Rate limit: 5 OTP requests per phone per hour. Show countdown timer in UI after send.
+POST
+/auth/v1/verify
+Verify OTP and receive JWT
+Request Fields
+Field
+Type
+Required
+Description
+phone
+string
+Yes
+Same phone used in /otp call
+token
+string
+Yes
+6-digit OTP from SMS
+type
+string
+Yes
+'sms' or 'whatsapp'
+Response Fields
+Field
+Type
+Description
+access_token
+string
+JWT — include as Authorization: Bearer on all API calls
+refresh_token
+string
+Long-lived refresh token. Store securely.
+expires_in
+number
+Seconds until access_token expiry (3600)
+user
+object
+User object: id, phone, created_at
+Notes: On verify success, immediately call POST /api/v1/residents/link-flat to associate JWT user with a flat.
+9.2 Razorpay — Payment Processing
+Purpose
+Process maintenance fee payments. Supports UPI, cards, netbanking,
+wallets. Issues receipts and handles auto-pay mandates.
+SDK
+razorpay-node (backend). razorpay (React Native via WebView
+checkout). razorpay.js (web).
+Environment
+Test: api.razorpay.com with test keys. Production: same endpoint with
+live keys. Never expose Secret Key on frontend — all order creation
+happens server-side.
+Security Rule
+NEVER create Razorpay orders on the frontend. All order creation via
+/api/v1/payments/create-order (your backend). Frontend only receives
+order_id.
+Webhook Endpoint
+POST /api/v1/webhooks/razorpay — Source of truth for payment
+status. Do not update payment status based on client-side callback
+alone.
+Idempotency
+Include Idempotency-Key header (invoice_id + attempt_number) on
+order creation to prevent duplicate charges.
+POST
+/api/v1/payments/create-order
+Create Razorpay order for an invoice
+(server-side, called by frontend)
+Request Fields
+Field
+Type
+Required
+Description
+invoice_id
+string
+Yes
+UUID of the invoice being paid
+flat_id
+string
+Yes
+UUID of flat making payment
+Response Fields
+Field
+Type
+Description
+order_id
+string
+Razorpay order ID — passed to Razorpay checkout
+amount
+number
+Amount in paise (I1 = 100 paise)
+currency
+string
+Always 'INR'
+prefill_name
+string
+Resident's name for checkout pre-fill
+prefill_contact
+string
+Resident's phone for checkout pre-fill
+key_id
+string
+Razorpay publishable key (safe to expose)
+Notes: Frontend uses order_id + key_id to open Razorpay checkout. On checkout success, call /verify-payment.
+POST
+/api/v1/payments/verify-payment
+Verify payment signature after Razorpay
+checkout completes
+Request Fields
+Field
+Type
+Required
+Description
+razorpay_order_id
+string
+Yes
+From Razorpay callback
+razorpay_payment_id
+string
+Yes
+From Razorpay callback
+razorpay_signature
+string
+Yes
+HMAC-SHA256 signature from Razorpay
+Response Fields
+Field
+Type
+Description
+status
+string
+'success' | 'failed'
+receipt_url
+string
+URL to downloadable PDF receipt
+payment_id
+string
+Internal payment UUID
+Notes: Backend must re-verify signature using HMAC-SHA256(order_id + '|' + payment_id, secret_key). Do not trust client-provided
+status.
+POST
+/api/v1/webhooks/razorpay
+Razorpay event webhook (called by
+Razorpay, not frontend)
+Response Fields
+Field
+Type
+Description
+event
+string
+payment.captured | payment.failed | refund.created
+payload
+object
+Full payment entity from Razorpay
+Notes: Validate X-Razorpay-Signature header. Update invoice status to paid/failed. Trigger push notification to resident. Generate
+and store PDF receipt.
+9.3 Meta WhatsApp Business Cloud API
+Purpose
+Two-way WhatsApp messaging: send notices/reminders to residents
+and receive resident queries into AI backend.
+Base URL
+https://graph.facebook.com/v18.0/{PHONE_NUMBER_ID}
+Auth
+Bearer token: System User Access Token from Meta Business
+Manager. Store in environment variable. Never expose on frontend.
+Template Req.
+ALL outbound messages outside 24hr customer service window MUST
+use pre-approved templates. Template approval takes 24-48 hrs with
+Meta. Build approval lead time into project plan.
+Webhook
+POST /api/v1/webhooks/whatsapp — receives inbound messages and
+delivery status updates. Must respond 200 OK within 5 seconds.
+Rate Limits
+Tier-based. Start at 1,000 conversations/day. Request tier upgrades as
+user base grows.
+Opt-in
+Residents must explicitly opt in to WhatsApp messages. Store
+opt_in_whatsapp boolean per user. Never message users who haven't
+opted in.
+POST
+/{PHONE_NUMBER_ID}/messages
+Send WhatsApp template message to a
+resident
+Request Fields
+Field
+Type
+Required
+Description
+messaging_product
+string
+Yes
+Always 'whatsapp'
+to
+string
+Yes
+Recipient phone in E.164 format
+type
+string
+Yes
+'template'
+template.name
+string
+Yes
+Pre-approved template name, e.g.
+'payment_reminder_v1'
+template.language
+object
+Yes
+{ code: 'en' } or { code: 'hi' }
+template.components
+array
+No
+Array of header/body/button variable substitutions
+Response Fields
+Field
+Type
+Description
+messages[0].id
+string
+WhatsApp message ID — store in whatsapp_message_log for
+delivery tracking
+Notes: Template variable example for payment_reminder_v1: {{1}}=resident_name, {{2}}=amount_due, {{3}}=due_date,
+{{4}}=pay_link
+POST
+/api/v1/webhooks/whatsapp
+Receive inbound WhatsApp messages
+and delivery updates
+Response Fields
+Field
+Type
+Description
+entry[].changes[].value.m
+essages
+array
+Inbound message objects. Each has: from (phone), text.body,
+timestamp, id.
+entry[].changes[].value.sta
+tuses
+array
+Delivery status updates: sent | delivered | read | failed
+Notes: Route inbound messages to AI intent classifier. If intent=complaint: create ticket. If intent=query: RAG lookup. If
+intent=payment: return dues link. Update notice_delivery_log on status updates.
+Pre-approved Templates Required at Launch
+Template Name
+Category
+Variables
+Trigger
+payment_reminder_v1
+UTILITY
+name, amount, due_date, link
+7 days, 3 days, 1 day
+before due
+payment_overdue_v1
+UTILITY
+name, amount, days_overdue
+Day after due date
+complaint_status_update_v1
+UTILITY
+name, ticket_id, new_status
+On every status
+change
+notice_broadcast_v1
+UTILITY
+society_name, notice_title, snippet
+On notice publish
+payment_confirmed_v1
+UTILITY
+name, amount, receipt_link
+On payment success
+visitor_alert_v1
+UTILITY
+name, visitor_name, entry_time
+Phase 2 — gate entry
+otp_login_v1
+AUTHENTI
+CATION
+otp_code
+Alternative OTP
+channel
+9.4 Anthropic Claude API — AI Assistant & Automation
+Purpose
+Powers AI chat assistant, auto-complaint categorization, urgency
+tagging, notice drafting, RAG document Q&A;, and meeting summary
+generation.
+Base URL
+https://api.anthropic.com/v1/messages
+Model
+claude-sonnet-4-6 (primary). claude-haiku-4-5-20251001 for
+latency-sensitive operations (complaint categorization, quick FAQ
+answers).
+Auth
+x-api-key header with Anthropic API key. Store server-side only. Never
+expose on frontend.
+Context Window
+Claude Sonnet 4.6 supports 200K tokens. Entire conversation + RAG
+context fits comfortably. Cap at 50 retrieved chunks per RAG query.
+Streaming
+Use streaming (stream: true) for chat responses. Stream Server-Sent
+Events to frontend via your backend proxy endpoint.
+Rate Limits
+Monitor via anthropic-ratelimit-* response headers. Implement
+exponential backoff. Queue non-urgent requests (notice drafting) via
+BullMQ.
+POST
+/api/v1/ai/chat
+Proxy endpoint: resident sends message
+to AI assistant
+Request Fields
+Field
+Type
+Required
+Description
+message
+string
+Yes
+User's natural language input
+conversation_id
+string
+No
+For continuing a session (first message omits this)
+channel
+string
+Yes
+'app' or 'whatsapp'
+Response Fields
+Field
+Type
+Description
+reply
+string
+AI-generated response text
+intent
+string
+Detected intent: faq | complaint | booking | document_query |
+unknown
+action
+object|null
+If complaint intent: structured complaint data {category,
+description, urgency}
+conversation_id
+string
+Session ID for follow-up messages
+sources
+array
+Document sources used in RAG response (title,
+relevance_score)
+Notes: Backend builds system prompt from society context. Appends RAG chunks if document_query intent. Logs to
+ai_conversation_log. Streams response back to client.
+POST
+/api/v1/ai/categorize-complaint
+Auto-categorize and urgency-tag a
+complaint
+Request Fields
+Field
+Type
+Required
+Description
+description
+string
+Yes
+Free-text complaint description
+flat_id
+string
+Yes
+For context (floor level, block can affect urgency)
+Response Fields
+Field
+Type
+Description
+category
+string
+Detected:
+plumbing|electrical|lift|security|housekeeping|parking|other
+urgency
+string
+low|medium|high|critical
+confidence
+number
+0–1 confidence score
+suggested_title
+string
+Auto-generated short title for the ticket
+Notes: Uses claude-haiku-4-5-20251001 for low latency. System prompt includes category definitions and urgency criteria (e.g., 'lift
+stuck' = critical).
+POST
+/api/v1/ai/draft-notice
+AI-assisted notice drafting for committee
+Request Fields
+Field
+Type
+Required
+Description
+rough_input
+string
+Yes
+Committee's rough idea, e.g. 'water tank cleaning
+sunday morning residents should store water'
+notice_type
+string
+Yes
+urgent|general|event|maintenance
+society_name
+string
+Yes
+For personalization in the notice
+Response Fields
+Field
+Type
+Description
+title
+string
+Suggested notice title
+content
+string
+Polished, formatted notice body ready to publish
+hindi_translation
+string
+Hindi version (if enabled for society)
+Notes: Committee can edit before publishing. Draft stored with draft status until explicitly published.
+System Prompt Structure for AI Chat
+You are the official digital assistant for {society_name}, a housing society in {city}. You help
+residents with: checking maintenance dues, tracking complaint status, finding society rules,
+booking amenities, and filing complaints. Society context: {society_context_summary}. When
+filing a complaint, always confirm the structured details before creating a ticket. When
+answering from documents, cite the document name. If you don't know something, say so and
+suggest contacting the committee secretary. Respond in {user_language}. Keep responses concise.
+Never invent rules or dues amounts.
+9.5 Firebase Cloud Messaging — Push Notifications
+Purpose
+Send push notifications to resident app (iOS + Android) for complaint
+updates, payment confirmations, new notices, and overdue reminders.
+SDK
+firebase-admin (Node.js backend). @react-native-firebase/messaging
+(app).
+Token
+FCM device token retrieved on app install/login. Store in users table
+(fcm_token field). Refresh token on app foreground resume.
+Permission
+Request notification permission at first meaningful moment (after
+onboarding, not at app launch). Show rationale screen before system
+permission prompt.
+Channels
+Android: Define notification channels in app — 'Complaints' (HIGH),
+'Payments' (HIGH), 'Notices' (DEFAULT), 'Events' (LOW).
+POST
+/api/v1/notifications/send
+Internal endpoint to trigger push
+notification
+Request Fields
+Field
+Type
+Required
+Description
+user_ids
+array
+Yes
+Array of user UUIDs to notify
+title
+string
+Yes
+Notification title
+body
+string
+Yes
+Notification body text
+data
+object
+No
+Deep link payload: {screen: 'complaint_detail', id: 'xxx'}
+priority
+string
+No
+'high' (default for payments/urgent) | 'normal'
+Response Fields
+Field
+Type
+Description
+success_count
+number
+Number of successful sends
+failure_count
+number
+Number of failed sends (invalid tokens removed automatically)
+Notes: Fan-out handled by BullMQ background job for large audiences (e.g., all-society notice). Max batch size: 500 tokens per FCM
+multicast call.
+Deep Link Routing on Notification Tap
+Notification Type
+data.screen
+data fields
+Navigates To
+Complaint update
+complaint_detail
+complaint_id
+Complaint detail screen
+Payment due
+payments
+invoice_id
+Dues & payments screen
+Payment confirmed
+payment_receipt
+payment_id
+Receipt screen
+New notice
+notice_detail
+notice_id
+Notice detail screen
+AI reply (WhatsApp)
+ai_chat
+conversation_id
+AI chat screen
+Visitor at gate
+visitor_log
+visitor_id
+Visitor approval (Phase 2)
+9.6 Supabase Storage / AWS S3 — File Management
+Purpose
+Store complaint photos/videos, society documents (bye-laws, MOMs),
+notice attachments, payment receipt PDFs, and resident-uploaded
+files.
+Provider
+Supabase Storage for MVP (built-in with Supabase setup). Migrate to
+AWS S3 (ap-south-1) when storage needs scale or compliance
+requires India data residency.
+Bucket Structure
+complaint-media/{society_id}/{complaint_id}/ |
+society-docs/{society_id}/ | receipts/{society_id}/{year}/{month}/ |
+avatars/{user_id}/
+Access Control
+Private buckets. All access via signed URLs with expiry (complaint
+media: 1 hour, documents: 24 hours, receipts: 7 days).
+Upload Flow
+1. Frontend requests presigned URL from /api/v1/storage/presign. 2.
+Frontend uploads directly to Supabase/S3 (not through your backend).
+3. Frontend notifies backend of successful upload with file key.
+File Limits
+Images: max 10MB, JPEG/PNG/WebP only. Videos: max 50MB, MP4
+only. Documents: max 20MB, PDF only.
+Compression
+Images auto-compressed to 85% quality and max 1920px before
+upload (react-native-image-manipulator on mobile).
+POST
+/api/v1/storage/presign
+Get presigned URL for direct upload
+Request Fields
+Field
+Type
+Required
+Description
+file_type
+string
+Yes
+'image' | 'video' | 'document'
+mime_type
+string
+Yes
+e.g., 'image/jpeg', 'application/pdf'
+context
+string
+Yes
+'complaint' | 'notice' | 'society_doc' | 'avatar'
+context_id
+string
+No
+ID of related entity (complaint_id, notice_id, etc.)
+Response Fields
+Field
+Type
+Description
+upload_url
+string
+Presigned URL — POST file directly here with PUT method
+file_key
+string
+Storage key — send back to API after successful upload
+expires_in
+number
+Seconds until presigned URL expires (300 = 5 minutes)
+Notes: Validate file type and size on backend before issuing presigned URL. Log upload attempt in audit_log.
+9.7 pgvector RAG Pipeline — Document Q&A;
+Purpose
+Allow AI assistant to answer questions grounded in society-specific
+documents: bye-laws, meeting minutes, notices archive.
+Vector DB
+pgvector extension on PostgreSQL (same database — no separate
+vector DB needed at MVP scale). Enable via: CREATE EXTENSION
+vector;
+Embedding Model
+text-embedding-3-small (OpenAI) or Voyage AI embeddings.
+Dimension: 1536. Store in document_embeddings table with HNSW
+index.
+Chunking
+Split documents into ~500 token chunks with 50 token overlap.
+Preserve paragraph boundaries where possible.
+Index
+CREATE INDEX ON document_embeddings USING hnsw (embedding
+vector_cosine_ops); — enables fast approximate nearest neighbor
+search.
+Query Flow
+1. Embed user query → 2. Similarity search top-10 chunks → 3.
+Re-rank by relevance score → 4. Include top-5 as context in Claude
+prompt → 5. Claude generates answer with citation.
+Hallucination Guard
+If max similarity score < 0.70, do not answer from documents. Return: 'I
+couldn't find specific information about that in the society documents.
+Please contact your committee secretary.'
+Re-indexing
+On new document upload: chunk → embed → upsert into
+document_embeddings. BullMQ job, runs async. UI shows 'Processing
+document...' status.
+POST
+/api/v1/documents/upload
+Upload society document for RAG
+indexing
+Request Fields
+Field
+Type
+Required
+Description
+file_key
+string
+Yes
+Storage key from presigned upload
+title
+string
+Yes
+Human-readable document title
+doc_type
+string
+Yes
+'bye_law' | 'mom' | 'notice_archive' | 'other'
+society_id
+string
+Yes
+Inferred from JWT but explicitly required for audit
+Response Fields
+Field
+Type
+Description
+document_id
+string
+UUID of created document record
+status
+string
+'processing' — indexing happens async in background
+estimated_ready
+string
+ISO timestamp estimate for when RAG will be ready
+Notes: Triggers BullMQ job: download file → extract text (PDF: pdfjs-dist; DOCX: mammoth) → chunk → embed → upsert
+embeddings. Updates document.status to 'indexed' when done.
+SECTION 10
+10. Error Handling & Empty States
+10.1 HTTP Error Codes — Frontend Behavior
+Status
+Cause
+UI Behavior
+400
+Validation error
+Show inline field error messages. Highlight offending
+fields in red.
+401
+JWT expired or missing
+Silent token refresh attempt. If fails: navigate to login
+screen.
+403
+Insufficient permissions
+Toast: 'You don't have permission to do this.' Log incident.
+404
+Resource not found
+Show not-found empty state illustration + 'Go back' CTA.
+409
+Conflict (e.g., double payment)
+Toast: 'This action was already completed.' Check
+payment status.
+422
+Unprocessable (business logic)
+Show specific error message from API response body.
+429
+Rate limited
+Toast: 'Please wait a moment before trying again.' Show
+countdown.
+500
+Server error
+Toast: 'Something went wrong. We're on it.' Offer retry.
+503
+Service unavailable
+Full-screen offline/maintenance state. Auto-retry with
+backoff.
+10.2 Empty States
+Screen
+Empty Condition
+Illustratio
+n
+Copy
+CTA
+Complaints
+No complaints filed
+tool
+No complaints yet. Need to
+report something?
+Raise a
+complaint
+Payments
+All dues paid
+check-circl
+e
+You're all caught up! No
+pending dues.
+View history
+Notices
+No notices
+published
+bell
+No notices yet. Check back
+later.
+—
+AI Chat
+New conversation
+message
+Hi {name}! Ask me anything
+about your society.
+Quick reply chips
+Event calendar
+No upcoming
+events
+calendar
+Nothing planned yet. Check
+back soon.
+—
+Documents
+No docs uploaded
+file-text
+No documents yet.
+Upload
+document
+(committee only)
+SECTION 11
+11. Accessibility Standards
+Standard
+Requirement
+Implementation
+WCAG AA Contrast
+4.5:1 for body text, 3:1 for large text/UI
+components
+Electric Indigo (#4361EE) on white:
+4.7:1 . All status badge
+combinations verified.
+Touch Target Size
+Minimum 48×48dp for all interactive
+elements
+All buttons, chips, icons, and list
+items meet or exceed 48dp. Use
+hitSlop on small icons.
+Screen Reader
+All interactive elements have accessible
+labels
+accessibilityLabel on all
+TouchableOpacity/Pressable. Role
+attributes on custom components.
+Focus Management
+Logical focus order; modals trap focus;
+focus returns on close
+Use AccessibilityInfo.setAccessibility
+Focus after modal open/close.
+Font Scaling
+UI must not break at system font size
+200%
+Use sp units (not px) on mobile. Test
+with iOS Large Text accessibility
+setting.
+Motion
+Respect prefers-reduced-motion
+@media (prefers-reduced-motion:
+reduce) in web CSS.
+useReduceMotion() hook on mobile.
+Color Independence
+Never convey meaning through color alone
+Status badges use color + text + icon.
+Error states use icon + text, not color
+alone.
+Language
+Declare language on all text for screen
+readers
+lang attribute on web. Locale set in
+app for TTS.
+SECTION 12
+12. Responsive Breakpoints
+12.1 Mobile App (React Native)
+Small Phone
+Width ≤ 375dp (iPhone SE, small Androids). Cards full-width. Compact
+button labels. Single-column layout throughout.
+Standard Phone
+376–414dp (iPhone 14, most Androids). Default design target.
+Large Phone
+415–480dp (iPhone 14 Plus, Pixel XL). Slight horizontal padding
+increase.
+Tablet
+≥ 600dp. 2-column layout for notice feed and complaint list. Side
+drawer navigation instead of bottom tabs.
+12.2 Web Dashboard (Next.js)
+Breakp
+oint
+Width
+Layout
+Changes
+xs
+< 640px
+Single column, mobile-optimized
+Sidebar collapses to hamburger, tables
+become cards
+sm
+640–768px
+Single column with wider gutters
+Some 2-column grid sections
+md
+768–1024px
+2-column, sidebar hidden
+Side drawer; dashboard grid 2 cols
+lg
+1024–1280px
+Full sidebar + 3-column content
+Default dashboard layout
+xl
+≥ 1280px
+Full sidebar + content max-width
+1280px centered
+Wide complaint table, financial charts
+full-width
+Document Version: 1.0 — Generated for SocietyOS housing society management platform. Design system
+tokens should be maintained in a single source of truth (Figma variables / design-tokens.json) and synced to
+codebase via Style Dictionary. All API endpoints are internal proxy endpoints unless noted. Never call third-party
+APIs from frontend code directly.
+SocietyOS Frontend Specification Document • v1.0 • Design & Engineering Teams

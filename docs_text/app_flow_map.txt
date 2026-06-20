@@ -1,0 +1,383 @@
+App Flow Map
+AI Society Assistant — Complete User Journey & System Flow Reference | All Roles | MVP + Phase 2
+LEGEND
+Resident
+Flow
+Committe
+e Flow
+AI /
+System
+WhatsAp
+p
+N Decision
+point
+I Automated
+trigger
+M Flow
+direction
+1. RESIDENT ONBOARDING FLOW
+1 Download App (iOS / Android)
+M
+2 Enter Phone Number
+M
+3 OTP Verification (Firebase/Supabase)
+M
+N Account exists?
+I YES → Skip to flat selection
+I NO → Create new profile
+M
+4 Search Society by Name or Scan QR Code
+M
+5 Select Block + Flat Number
+M
+6 Select Role: Owner / Tenant / Family Member
+N Is flat already claimed?
+I YES → Request sent to existing primary resident for approval
+I NO → Auto-approved OR committee review queue
+M
+7 Profile Setup (Name, Photo, Vehicle, Emergency Contact)
+M
+8 Language Preference (EN / HI / Regional)
+M
+9 WhatsApp Opt-in Consent [DPDP — log timestamp]
+M
+I HOME SCREEN — Onboarding Complete
+I System: Send 'Welcome to Society' WhatsApp template
+I System: Push notification — 'View your pending dues'
+2. COMPLAINT FILING & RESOLUTION FLOW (Resident + Committee + AI)
+1 Resident opens app
+→ taps 'Raise
+Complaint' OR types in
+AI Chat
+N Entry method?
+I Form → Select
+Category (plumbing/ele
+ctrical/lift/security/house
+keeping/parking/other)
+I AI Chat → NLP intent
+= complaint → AI
+extracts category +
+urgency automatically
+2 Add Description +
+Photo/Video attachment
+(optional)
+I AI Engine:
+Auto-categorize → Assign
+urgency
+(low/medium/high/critical)
+I AI Engine: Generate
+one-line summary for
+committee dashboard
+3 Submit → Ticket
+created in DB (status:
+SUBMITTED)
+I Push + WhatsApp to
+resident: 'Complaint #1042
+received — we're on it'
+I Push to committee
+dashboard: new complaint
+alert
+4 Committee views
+Complaint Inbox →
+Assigns to Vendor or
+Staff
+N SLA check: urgency =
+critical?
+I YES → Immediate
+escalation alert to
+Secretary
+I NO → Normal
+assignment queue
+5 Status → ASSIGNED |
+Resident sees vendor
+name + ETA in app
+I WhatsApp to resident:
+'Ramesh Electricals
+assigned. ETA: 2hrs'
+6 Work done →
+Committee/Vendor
+marks status →
+RESOLVED
+I Push + WhatsApp to
+resident: 'Issue resolved —
+please confirm'
+7 Resident taps
+'Confirm Resolution' +
+optional 1–5 star rating
+I Status → CLOSED |
+Rating saved to
+vendor record
+I IF no resident
+confirmation within 48hrs →
+Auto-close with note
+I IF SLA breached →
+Auto-escalate, notify
+committee + log in
+audit_log
+3. MAINTENANCE PAYMENT FLOW (Resident + Razorpay + Committee)
+I System (BullMQ Cron — 1st of month): Generate invoices for all active flats
+I Auto-compute: amount from billing_config.rate_table + any late fees
+M
+1 Resident opens 'Dues' tab → Sees current + overdue invoices
+M
+2 Taps 'Pay Now' → Razorpay order created (idempotency_key stored)
+M
+3 Razorpay Checkout (UPI / Card / Netbanking)
+M
+N Payment result?
+I SUCCESS → Razorpay fires webhook to /api/v1/webhooks/razorpay
+I FAILED → Resident sees retry screen, WhatsApp reminder queued
+4 Backend verifies Razorpay webhook signature
+M
+5 Check idempotency_key → Prevent duplicate processing
+M
+6 Update invoice status → PAID | Create payment record in DB
+M
+I Push + WhatsApp to resident: 'Payment of I2,500 received '
+I Auto-generate PDF receipt → store in S3 → link in WhatsApp message
+I Update committee collection dashboard (real-time)
+M
+I Payment complete — Receipt in 'Payment History'
+Manual Payment (Cash/Cheque):
+M1 Committee member → 'Record Payment' → Enter amount + method
+M2 Upload proof photo (optional) → recorded_by logged
+M3 Audit log entry created automatically
+I WhatsApp receipt to resident
+4. NOTICE BROADCAST FLOW (Committee → All Channels)
+1 Committee →
+Dashboard → 'New
+Notice'
+2 Optional: 'Draft
+with AI'
+I Type rough idea
+→
+I AI generates
+polished notice
+I Committee edits if
+needed
+3 Set Category
+I urgent / general /
+event
+I maintenance /
+financial
+4 Select Audience
+I All Residents
+I Specific
+Block/Tower
+I Specific Flats
+5 Select Channels
+APP
+WHATSAPP
+PUSH
+N Requires
+Acknowledgement?
+I YES → Resident
+must tap 'I have read
+this'
+I NO → Standard
+delivery
+6 Schedule Now or
+Later
+I Immediate →
+send now
+I Scheduled →
+BullMQ job
+7 Fan-out Engine
+fires simultaneously
+I In-app feed
+I FCM push
+I WA template
+I Delivery
+dashboard: sent /
+delivered / read per
+channel per resident
+I Unread after 24hrs →
+auto-nudge (push)
+5. AI ASSISTANT FLOW (App Chat + WhatsApp — Same AI Brain)
+1 Resident sends message
+M
+N Channel?
+I App Chat → direct API call
+I WhatsApp → inbound webhook
+→ parse → same AI backend
+2 AI: Intent Classification
+M
+N Intent?
+I FAQ
+I Complaint
+I Booking
+I Document Q&A;
+I Unknown
+FAQ Path
+F1 RAG: retrieve relevant
+chunks from society documents
+(pgvector)
+M
+F2 LLM generates grounded
+answer from retrieved context
+M
+N Answer found?
+I YES → Reply in same channel
+I NO → 'Please contact
+committee' fallback
+Complaint Path
+C1 AI extracts: category,
+description, urgency from
+natural language
+M
+C2 Show structured summary to
+resident: 'Shall I file this
+complaint?'
+M
+N Resident confirms?
+I YES → Create complaint ticket
+→ go to Flow 2
+I NO → Let resident correct
+details
+Booking Path
+B1 AI checks amenity availability
+for requested time
+M
+N Slot available?
+I YES → Confirm booking →
+create amenity_booking record
+I NO → Suggest next available
+slot
+M
+I Booking confirmation push +
+WhatsApp
+Unknown / Out of Scope
+U1 AI responds: 'I didn't
+understand — here are things I
+can help with'
+M
+U2 Log conversation for
+committee review
+WhatsApp 24hr Window
+Rule:
+If last resident message > 24hrs ago:
+can only send approved Meta
+templates. Track last_inbound_at per
+user. AI replies only within window;
+outside window use template with
+deep link back to app.
+6. COMMITTEE BILLING SETUP FLOW (One-Time Configuration)
+1 Dashboard → Settings
+→ Billing Config
+2 Choose billing model
+I Flat-rate (all flats
+same)
+I Per flat type
+(1BHK/2BHK/3BHK)
+I Per sq.ft
+3 Set amount per
+category
+I e.g. 1BHK=I1500,
+2BHK=I2500
+4 Set due date (day of
+month)
+I e.g. 5th of every
+month
+5 Set grace period + late
+fee rule
+I e.g. 5 day grace,
+I200 fixed late fee
+6 Configure
+auto-reminders
+I e.g. 3 days before, 1
+day before, day of, 3
+days after
+7 Save → System
+activates billing
+I Cron job: generate
+invoices on 1st of each
+month
+I Reminder jobs
+auto-scheduled per
+billing_config rules
+I Billing live —
+collection begins
+next cycle
+7. VISITOR MANAGEMENT FLOW (Phase 2 — Gate + Resident + Security)
+1 Resident pre-approves visitor in app
+I Name, phone, purpose, expected time
+M
+2 System generates entry code (QR or 6-digit OTP)
+M
+I WhatsApp to resident: 'Entry pass created for John — Code: 483920'
+I Optional: Forward code to visitor via WA/SMS
+M
+3 Visitor arrives at gate, shows code to security guard
+M
+4 Security scans QR / enters OTP on guard app
+N Code valid + within time window?
+I YES → Gate log created → entry_at recorded
+I NO → Guard sees 'INVALID PASS' alert, contacts resident
+M
+I Push to resident: 'John has entered the society at 3:42 PM'
+M
+5 On exit: security taps 'Exit' → exit_at recorded
+Recurring Passes (Maid / Driver / Delivery):
+R1 Resident creates recurring pass with schedule (Mon–Sat, 8AM–10AM)
+R2 Pass auto-valid on matching days/times
+R3 Resident can revoke anytime
+8. HOME SCREEN DYNAMIC CONTENT LOGIC (Priority Order)
+Priority
+Condition
+What Resident Sees
+CTA
+1 — URGENT
+Overdue invoice exists
+I  'Maintenance overdue — I2,500 pending'
+Pay Now
+2 — HIGH
+Due invoice within 5 days
+I  'Dues due on 5th June — I2,500'
+Pay Now
+3 — HIGH
+Active complaint in progress
+I  'Complaint #1042 — Assigned to Ramesh Electricals'
+Track
+4 — MEDIUM
+Unread notice (especially urgent category)I  Notice title + truncated preview
+Read
+5 — MEDIUM
+Upcoming society event in 48hrs
+I  Event name + time
+RSVP
+6 — LOW
+New AI capability tip (first 7 days only)
+I  'Try asking me about your dues!'
+Open Chat
+DEFAULT
+No active alerts
+Welcome greeting + quick action grid
+—
+9. AMENITY BOOKING FLOW
+1 Resident → 'Amenities'
+tab → select amenity
+(Clubhouse / Gym / Pool)
+2 View available time slots
+for selected date
+N Slot available?
+I NO → Show next
+available / waitlist option
+3 Select slot → Confirm
+booking details
+N Amenity has fee?
+I YES → Razorpay
+checkout (reuses payment
+infra)
+I NO → Direct confirm
+4 Booking confirmed →
+amenity_bookings record
+created
+I Push + WhatsApp
+confirmation to resident
+I Slot marked unavailable for
+others
+5 Resident can cancel
+(policy: e.g. >2hrs before)
+→ slot reopens
+I Refund triggered if paid
+AI Society Assistant — App Flow Map v1.0 | All flows represent MVP unless marked Phase 2 | Arrows indicate sequential flow; branching paths show conditional logic | System/AI steps in purple; Committee in blue; Resident in green

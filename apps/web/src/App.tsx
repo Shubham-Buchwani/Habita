@@ -1,0 +1,122 @@
+import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, NavLink, Outlet, Navigate, useNavigate } from 'react-router-dom';
+import { LayoutDashboard as LayoutIcon, Wrench as WrenchIcon, Bell as BellIcon, Building2 as BuildingIcon, Users as UsersIcon } from 'lucide-react';
+
+import DashboardHome from './pages/DashboardHome';
+import ComplaintsPage from './pages/ComplaintsPage';
+import NoticesPage from './pages/NoticesPage';
+import ApprovalsPage from './pages/ApprovalsPage';
+import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
+import CompleteProfilePage from './pages/CompleteProfilePage';
+
+function Sidebar() {
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-logo">
+        <BuildingIcon size={28} color="#4ADE80" />
+        Society OS
+      </div>
+      <nav className="nav-menu">
+        <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
+          <LayoutIcon size={20} /> Dashboard
+        </NavLink>
+        <NavLink to="/complaints" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <WrenchIcon size={20} /> Complaints
+        </NavLink>
+        <NavLink to="/notices" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <BellIcon size={20} /> Notices
+        </NavLink>
+        <NavLink to="/approvals" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <UsersIcon size={20} /> Approvals
+        </NavLink>
+      </nav>
+      <div style={{ marginTop: 'auto', padding: '20px' }}>
+        <button 
+          onClick={() => {
+            localStorage.removeItem('auth_token');
+            window.location.href = '/login';
+          }}
+          style={{ width: '100%', padding: '10px', background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', color: 'white', borderRadius: '8px' }}>
+          Logout
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function Layout() {
+  return (
+    <div className="app-container">
+      <Sidebar />
+      <div className="main-wrapper">
+        <main className="main-content">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const token = localStorage.getItem('auth_token');
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/login" element={
+          <AuthWrapper>
+            {(onLogin) => <LoginPage onLogin={onLogin} />}
+          </AuthWrapper>
+        } />
+        <Route path="/signup" element={
+          <AuthWrapper>
+            {(onLogin) => <SignupPage onLogin={onLogin} />}
+          </AuthWrapper>
+        } />
+        <Route path="/complete-profile" element={<CompleteProfileWrapper />} />
+
+        {/* Protected Dashboard Routes */}
+        <Route path="/" element={
+          <ProtectedRoute>
+            <Layout />
+          </ProtectedRoute>
+        }>
+          <Route index element={<DashboardHome />} />
+          <Route path="complaints" element={<ComplaintsPage />} />
+          <Route path="notices" element={<NoticesPage />} />
+          <Route path="approvals" element={<ApprovalsPage />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+// Helpers to handle auth redirects
+function AuthWrapper({ children }: { children: (onLogin: (hasPhone: boolean) => void) => React.ReactNode }) {
+  const navigate = useNavigate();
+  
+  const handleLogin = (hasPhone: boolean) => {
+    if (!hasPhone) {
+      navigate('/complete-profile');
+    } else {
+      navigate('/');
+    }
+  };
+
+  return <>{children(handleLogin)}</>;
+}
+
+function CompleteProfileWrapper() {
+  const navigate = useNavigate();
+  return <CompleteProfilePage onComplete={() => navigate('/')} />;
+}

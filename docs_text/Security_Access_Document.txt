@@ -1,0 +1,951 @@
+This document is your single source of truth for everything security-related in your app. It covers how users log
+in, exactly what each type of user is allowed to do, how your database protects data from leaking between
+societies, what to do when things go wrong, and the edge cases you must handle before you go live. It is written
+in plain English — no computer science degree required.
+Table of Contents
+1. Authentication — How Users Log In
+2. User Roles — Who Can Do What
+3. Row-Level Security — How the Database Protects Data
+4. Error Handling Guide — What to Do When Things Break
+5. Pre-Launch Edge Cases — What You Must Fix Before Going Live
+6. Quick-Reference Checklist
+1. Authentication — How Users Log In
+1.1 Recommended Method: Phone Number + OTP (One-Time Password)
+Your app should use phone number login with a one-time password (OTP) sent via SMS. The resident enters
+their phone number, receives a 6-digit code by SMS, enters it, and they are in. No username, no password to
+remember, no 'forgot password' support tickets.
+Why this fits your app: Almost every resident in India has a mobile number. It eliminates the risk of weak
+passwords. It ties identity to a real SIM card, which makes fake account creation much harder. It is what your
+competitors (MyGate, NoBrokerHood) use — so residents are already familiar with it.
+Recommended Tool: Firebase Authentication or Supabase Auth
+Both services handle the heavy lifting:
+• Sending the OTP SMS via a trusted provider
+• Verifying the code on their servers (not yours — so the code cannot be intercepted from your app)
+• Issuing a secure session token (called a JWT) that your app uses for all future requests
+• Automatic token expiry and refresh
+I Important: Never store or log the raw OTP in your own database. Let Firebase/Supabase handle it. If you store
+it yourself, it becomes a target for attackers.
+1.2 How Sessions Work After Login
+Once a user logs in, they receive a JWT (JSON Web Token) — think of it as a temporary ID badge. Every time
+the app talks to your server, it sends this badge. Your server checks the badge is valid before doing anything.
+The badge expires after a set time (recommended: 7 days for mobile, 24 hours for the committee web
+dashboard). After expiry, the user must re-verify with OTP.
+1.3 Committee Dashboard Login
+Committee members log in via the web dashboard using the same phone OTP method. Since the dashboard
+handles financial data and complaint assignments, add one extra layer:
+• Session timeout after 30 minutes of inactivity (auto-logout)
+• Log every login attempt (time, device, IP address) in your audit table
+• Allow committee members to see and revoke active sessions from their profile
+1.4 Super Admin Login (Your Internal Team)
+Your own team needs a way to access societies for support. This role is the most dangerous if misused.
+Required controls:
+• Separate login portal (not the same URL as committee login)
+• Two-factor: phone OTP + email confirmation
+• Every action taken while impersonating a society must be logged with your staff member's real ID
+• Super admin access should expire after a fixed window (e.g., 2 hours) and require re-authentication
+Plain-English Rule: Your support staff can never silently browse a society's data. Every view, every action must
+leave a footprint. This protects you legally and builds trust with committees.
+1.5 Token Security Rules
+Scenario
+Rule
+Store JWT token
+In the device's secure storage (Keychain on iOS, Keystore on
+Android). Never in plain text.
+Token expiry — mobile app
+7 days. Silently refresh in background. Re-verify OTP only after 30
+days.
+Token expiry — web dashboard
+24 hours. Require re-login daily for security.
+What if phone number changes?
+Resident must contact committee. Committee triggers a manual
+re-verification. Old sessions invalidated.
+Revoke a session
+Committee admin or super admin can force-logout any user by
+invalidating their token server-side.
+2. User Roles — Who Can Do What
+Your app has 6 distinct roles. Think of roles like keys — each key opens only certain doors. The golden rule:
+every role should have the minimum access needed to do their job, and nothing more. This is called the
+Principle of Least Privilege.
+Role
+Who They Are
+Super Admin
+Your internal team
+Society Admin / Committee
+Elected committee members
+Treasurer
+Society treasurer
+Resident Owner
+Flat owners
+Resident Tenant
+Flat tenants
+Security Guard
+Gate security staff (Phase 2)
+Role 1: Super Admin (Your Internal Team)
+ Super Admin CAN
+ Super Admin CANNOT
+ Log into any society's dashboard for support purposes
+ View all data across all societies  Impersonate a
+committee admin to troubleshoot (all actions logged) 
+Create, suspend, or delete society accounts  Access
+the billing and subscription system  Override any
+system setting for support purposes
+ Take financial actions (process payments, change
+dues) — read-only on financials  Send notices on
+behalf of a society without committee knowledge 
+Permanently delete payment or audit records  Access
+data without leaving an audit trail — every action is
+logged automatically
+Role 2: Society Admin / Committee Member
+ Society Admin / Committee Member CAN
+ Society Admin / Committee Member CANNOT
+ Manage all residents (add, approve, remove, edit
+profiles)  Create and broadcast notices to the entire
+society or specific blocks  View, assign, and resolve all
+complaints  Configure billing rules and generate
+invoices  View the full payment collection dashboard 
+Record manual payments (cash/cheque)  Create and
+manage events and amenity bookings  Upload and
+manage society documents (bye-laws, MOMs)  Assign
+roles to other committee members  View all audit logs
+within their society
+ Access another society's data  Process a Razorpay
+refund directly — must go through a defined refund
+workflow  Delete payment records or audit logs
+(read-only, permanent record)  Demote or remove
+another Super Admin  Access the Super Admin portal
+Role 3: Treasurer (Sub-role of Committee)
+ Treasurer CAN
+ Treasurer CANNOT
+ View the full payment collection dashboard 
+Generate and download financial reports  Record
+manual payments  Configure billing rates and late fee
+rules  View invoice history for all flats  Export financial
+data to PDF/Excel
+ Manage residents (add/remove/edit profiles)  Assign
+complaints to vendors  Broadcast notices  Access
+visitor logs (Phase 2)  Change committee roles or
+permissions
+Role 4: Resident Owner
+ Resident Owner CAN
+ Resident Owner CANNOT
+ View and pay their own maintenance dues  File
+complaints and track status  View all society notices 
+RSVP to events  Book amenities (subject to availability)
+ Use the AI assistant  View their own payment history
+and download receipts  Add family members under
+their flat (sub-profiles)  Request an NOC from the
+committee  Submit move-in/move-out requests
+ View another resident's payment status or dues  See
+another resident's personal details (name is fine; phone
+number is not)  Edit or close a complaint filed by
+another resident  Access the committee dashboard 
+View or download another flat's invoices  Change their
+flat number without committee approval
+Role 5: Resident Tenant
+ Resident Tenant CAN
+ Resident Tenant CANNOT
+ Everything Resident Owner can do (complaints,
+notices, events, AI assistant)  View their own dues and
+pay  Add themselves to a flat (pending owner or
+committee approval)
+ Everything a Resident Owner cannot do (same list
+applies)  Approve other residents into the flat — only
+the Owner can do this  Request an NOC (only flat
+owners can request NOCs)  Initiate a move-out
+handover — owner must trigger this  Remove the flat
+owner from the flat record
+Role 6: Security Guard (Phase 2)
+ Security Guard CAN
+ Security Guard CANNOT
+ Log a visitor entry (name, purpose, time in)  Scan or
+enter a pre-approved visitor QR code  Log a vehicle
+entry  View pre-approved visitor list for today  Mark a
+visitor as exited
+ View any resident personal information beyond name
+and flat number  View complaints, notices, payments,
+or any other module  Approve or deny visitor entry
+without resident confirmation  Access the committee
+dashboard  Edit or delete visitor log entries once
+submitted
+Critical Implementation Note: Role checks must happen on your SERVER, not just in the app. A technically savvy
+user could bypass app-level restrictions. Your API must verify the role from the JWT token on every single request
+before returning any data.
+3. Row-Level Security — How the Database Protects Data
+3.1 What Row-Level Security Means (Plain English)
+Your database will hold data for many housing societies. Row-Level Security (RLS) means the database itself
+enforces rules about who can see which rows of data — even if a bug in your code accidentally asks for the
+wrong data, the database will refuse to return it. Think of it as a bouncer inside the database itself, not just at the
+front door.
+The Core Rule: Every table that contains society-specific data has a society_id column. The database
+automatically filters every query to only return rows where society_id matches the logged-in user's society.
+Society A can never see Society B's data — even if they try.
+3.2 RLS Rules by Table
+Table
+Who Can Read
+Who Can Write
+Isolation Rule
+societies
+Super Admin only
+Super Admin only
+No society_id filter (this IS
+the top level). Each row is
+one society.
+blocks / flats
+Committee + all residents of
+that society
+Committee Admin only
+WHERE 
+society_id 
+=
+current_user_society
+users
+Own 
+record 
+only;
+Committee sees all in their
+society
+Own 
+profile 
+only;
+Committee for others
+Residents: WHERE id =
+current_user. 
+Committee:
+WHERE 
+society_id 
+=
+current_society
+flat_residents
+Own 
+flat's 
+records;
+Committee sees all
+Committee 
+only
+(approve/remove); resident
+can add self
+WHERE 
+flat.society_id 
+=
+current_society
+complaints
+Own complaints (resident);
+All in society (committee)
+Resident: own complaints
+only; Committee: all
+WHERE 
+society_id 
+=
+current_society + ownership
+check
+invoices
+Own 
+flat's 
+invoices
+(resident); All in society
+(committee)
+Committee / billing system
+only
+Resident: WHERE flat_id =
+my_flat. Committee: WHERE
+society_id = current_society
+payments
+Own payments (resident);
+All in society (committee)
+Payment system (webhook)
++ Committee for manual
+Same 
+as 
+invoices 
+—
+flat-scoped for residents
+notices
+All residents in the target
+audience
+Committee only
+WHERE 
+society_id 
+=
+current_society 
+AND
+audience includes current
+user
+notice_delivery_l
+og
+Own delivery records only
+System only (no manual
+writes)
+WHERE 
+user_id 
+=
+current_user
+Table
+Who Can Read
+Who Can Write
+Isolation Rule
+vendors
+Committee only
+Committee only
+WHERE 
+society_id 
+=
+current_society
+audit_log
+Committee + Super Admin
+System only (append-only,
+no edits or deletes ever)
+WHERE 
+society_id 
+=
+current_society (committee).
+Super Admin: all.
+document_embe
+ddings
+AI system only (internal)
+AI pipeline only
+WHERE
+document.society_id 
+=
+current_society
+whatsapp_messa
+ge_log
+Committee + Super Admin
+System only
+WHERE 
+society_id 
+=
+current_society
+ai_conversation_l
+og
+Own 
+conversations
+(resident); Committee for
+oversight
+System only
+WHERE 
+user_id 
+=
+current_user 
+(resident).
+Committee: 
+WHERE
+society_id = current_society
+3.3 The Three Rules That Must Never Be Broken
+Rule 1: The society_id must always come from the authenticated JWT token — never from
+the user's request.
+If a user could send their own society_id in a request, they could change it to another society's ID and steal data.
+Your server reads society_id from the verified login token, which the user cannot tamper with.
+Rule 2: Audit logs and payment records are append-only — nobody can edit or delete
+them.
+Once a payment is recorded or an action is logged, it stays there forever. This is your legal protection in case of
+disputes. Set this at the database level so even your own code cannot delete these rows.
+Rule 3: No cross-society data joins in any query.
+Your database queries must never do a 'join' across two different societies' data. Add automated tests that verify
+this rule is enforced in your codebase.
+3.4 How to Implement This in PostgreSQL
+Using Postgres Row-Level Security policies, you write rules directly in the database. Here is what the rule looks
+like in plain English for the complaints table:
+Implementation: At the start of every API request, your server extracts the society_id from the JWT token and sets
+it as a database session variable. All queries in that request then automatically filter to that society only. This is
+done once, centrally — not in every single query.
+4. Error Handling Guide — What to Do When Things Break
+Every major feature has specific failure modes. This section tells you exactly what should happen at each failure
+point — what the user sees, what your system does, and what you need to fix.
+4.1 Authentication Failures
+Failure Point
+What Happens
+User-Facing Message
+Action Required
+OTP not received
+SMS delivery failed
+(carrier block, wrong
+number)
+"We couldn't send a code to
+this number. Check the number
+and try again."
+Retry 
+with 
+exponential
+backoff. Log failed deliveries.
+Offer 
+WhatsApp 
+OTP
+fallback.
+OTP expired
+User took more than
+10 minutes to enter
+the code
+"This code has expired. Tap to
+request a new one."
+OTP must expire server-side
+after 10 min. Allow max 3
+resend attempts per hour.
+OTP 
+wrong 
+3×
+times
+Brute force attempt or
+user error
+"Too many incorrect attempts.
+Try again in 30 minutes."
+Lock that phone number for
+30 minutes. Log the attempt.
+Alert 
+your 
+security
+monitoring.
+JWT token expired
+Session timed out in
+background
+App silently refreshes token. If
+refresh also fails: redirect to
+login screen.
+Implement 
+silent 
+token
+refresh. 
+Never 
+show 
+a
+confusing error for normal
+expiry.
+Account suspended
+Committee
+suspended a user
+"Your 
+account 
+access 
+has
+been paused. Contact your
+society committee."
+Return a specific error code
+(403) so the app shows the
+right message.
+4.2 Payment Failures
+Payment errors are the highest-stakes failures in your app. A resident could pay successfully but your app not
+record it — or vice versa. Every payment must be confirmed by Razorpay's webhook, not by what the app reports.
+Failure Point
+What Happens
+User-Facing Message
+Action Required
+Payment 
+initiated,
+app crashes
+User pays but never
+sees confirmation
+On next app open, check
+payment status via Razorpay
+API and show result.
+Never 
+mark 
+payment
+complete from the app side.
+Only 
+the 
+webhook
+confirmation counts.
+UPI timeout
+UPI 
+app 
+didn't
+respond in time
+"Your UPI request timed out.
+Check your UPI app to confirm
+if payment went through before
+trying again."
+Query Razorpay status API
+after 2 min. Do not allow
+retry 
+until 
+status 
+is
+confirmed.
+Failure Point
+What Happens
+User-Facing Message
+Action Required
+Razorpay webhook
+delayed
+Payment 
+confirmed
+by bank but webhook
+not yet received
+Show 
+'Payment 
+Pending
+Confirmation' status for up to 5
+minutes.
+Store payment as PENDING,
+not FAILED. Poll Razorpay
+API as fallback. Resolve
+within 5 min.
+Double 
+payment
+attempt
+Resident 
+taps 
+Pay
+twice quickly
+Second 
+attempt 
+silently
+blocked. 
+One 
+confirmation
+shown.
+Use 
+idempotency 
+keys:
+same 
+invoice 
++ 
+same
+session = same Razorpay
+order. 
+Razorpay
+deduplicates.
+Late fee dispute
+Resident 
+disputes
+auto-applied late fee
+"Your payment includes a late
+fee of I[X] applied on [date].
+Contact your committee to
+dispute."
+All late fee applications must
+be logged with timestamp.
+Committee 
+can 
+waive
+manually.
+Razorpay 
+service
+down
+Razorpay 
+API
+unavailable
+"Payments 
+are 
+temporarily
+unavailable. Your dues are
+saved and you can pay once
+service resumes."
+Show 
+maintenance
+message. Do not show I0 or
+wrong dues. Log downtime
+and notify committee.
+4.3 Complaint Filing Failures
+Failure Point
+What Happens
+User-Facing Message
+Action Required
+Photo upload fails
+File 
+too 
+large 
+or
+network drop
+"Photo couldn't be uploaded.
+You can submit the complaint
+now and add a photo later."
+Complaint 
+must 
+be
+submittable without photos.
+Allow 
+photo 
+addition
+post-submission.
+AI 
+categorisation
+fails
+LLM API is down or
+returns an error
+Fall back to manual category
+dropdown. 
+Complaint 
+still
+submits normally.
+AI 
+categorisation 
+is 
+an
+enhancement, not a blocker.
+Always have the manual
+path available.
+SLA breach — no
+vendor assigned
+Complaint open past
+SLA with no action
+Auto-escalate: 
+send 
+push
+notification + WhatsApp to all
+committee admins.
+SLA timer must run as a
+background 
+job 
+(BullMQ).
+Breach = immediate alert to
+committee.
+Status update not
+delivered
+Push notification fails
+to reach resident
+Next app open shows updated
+status in Complaints list.
+Push 
+is 
+best-effort. 
+The
+in-app status list is the
+source of truth. Never rely
+solely on push.
+4.4 WhatsApp Delivery Failures
+Failure Point
+What Happens
+User-Facing Message
+Action Required
+Template message
+rejected by Meta
+Unapproved 
+or
+modified 
+template
+used
+Message not sent. Committee
+sees 'Delivery Failed' in notice
+log.
+Submit all templates for Meta
+approval BEFORE launch.
+Never 
+modify 
+approved
+templates at runtime.
+24-hour
+conversation
+window closed
+Resident 
+hasn't
+messaged 
+in 
+24
+hours; trying to send
+freeform
+System 
+automatically 
+uses
+approved template instead of
+freeform message.
+Track 
+last 
+message
+timestamp per user. Switch
+to 
+template 
+mode
+automatically 
+outside 
+the
+window.
+WhatsApp number
+opted out
+Resident has blocked
+the 
+WhatsApp
+number or opted out
+Skip WhatsApp delivery. Fall
+back to push notification only.
+Honour 
+opt-outs
+immediately. Store opt-out
+status per resident. Never
+retry after opt-out.
+WhatsApp API rate
+limit hit
+Too many messages
+sent in short window
+(e.g., broadcasting to
+500 residents)
+Queue messages. Deliver in
+batches over a few minutes.
+Use BullMQ to rate-limit
+outbound 
+WhatsApp
+messages. Meta enforces
+limits — exceed them and
+get banned.
+4.5 AI Assistant Failures
+Failure Point
+What Happens
+User-Facing Message
+Action Required
+LLM 
+API 
+down
+(Claude/OpenAI)
+AI service unavailable
+"Our AI assistant is temporarily
+offline. 
+You 
+can 
+still 
+file
+complaints 
+and 
+make
+payments normally."
+Degrade gracefully. Show
+manual options. Do not block
+core features when AI is
+down.
+AI gives a wrong
+answer about dues
+Hallucination 
+on
+financial data
+AI should only answer financial
+queries by reading real-time
+data from your database —
+never from its training memory.
+NEVER let the AI state a
+specific I amount from its
+own reasoning. Always fetch
+live data from DB and give it
+to the AI as context.
+AI 
+creates 
+a
+complaint 
+the
+resident 
+didn't
+intend
+Misunderstood natural
+language
+"I've drafted this complaint for
+you: [summary]. Confirm to
+submit or tap Edit to change it."
+Always show a confirmation
+step before any AI-created
+complaint 
+is 
+submitted.
+Never auto-submit.
+RAG 
+returns
+irrelevant document
+chunks
+Society document not
+indexed yet
+"I 
+couldn't 
+find 
+specific
+information about that. Please
+contact 
+your 
+committee
+directly."
+This fallback message is
+critical. The AI must never
+guess on governance or
+financial queries.
+4.6 Onboarding & Access Failures
+Failure Point
+What Happens
+User-Facing Message
+Action Required
+Flat 
+already
+claimed by another
+resident
+Two people try to
+register the same flat
+"This flat already has a resident
+linked. A request has been sent
+to them and the committee for
+verification."
+Flag for committee review.
+Do not auto-approve. Only
+one primary resident per flat
+unless committee approves
+additional.
+Resident removed
+by committee
+Tenant 
+has 
+moved
+out, access revoked
+"Your access to this society
+has been removed. Contact
+your new society or landlord for
+access."
+Revoke JWT, remove from
+flat_residents, log action in
+audit trail. Do not silently fail.
+Invalid society QR
+code
+Resident 
+scans 
+an
+outdated or fake QR
+"This 
+society 
+code 
+is 
+not
+recognised. 
+Ask 
+your
+committee for the latest QR
+code or app link."
+QR codes should contain a
+unique 
+society 
+token.
+Validate 
+it 
+server-side.
+Expire QR codes after 90
+days.
+5. Pre-Launch Edge Cases — What You Must Fix Before
+Going Live
+These are the situations your app will definitely encounter in a real housing society that a clean test environment
+would never surface. Each one is a potential support ticket, a data corruption risk, or a trust-breaking moment
+with your pilot society.
+Identity & Access Edge Cases
+I One phone number, two societies
+A resident lives in Society A but manages their parent's flat in Society B. Your system must allow one user
+account to be linked to multiple societies with separate roles in each.
+I Owner moves out, tenant stays
+The flat owner sells or moves and needs to be removed, but the tenant's access must continue. Define a clear
+handover flow: owner initiates, committee confirms, old owner loses access, new owner (or continued tenant) is
+verified.
+I Committee member who is also a resident
+The secretary is also a resident in Flat 302. They should have committee-level access in the dashboard AND
+resident-level access in the app. These must not bleed into each other.
+I Tenant without landlord's involvement
+Many tenants do not have their landlord's phone number or cooperation. Allow committee-direct approval path
+for tenant onboarding when the owner is unresponsive.
+I Duplicate phone numbers
+Two people claim the same phone number (shared family phones, number recycling by telecom). Your system
+must handle this — treat the phone number as a unique identifier but allow committee override with
+documentation.
+Financial Edge Cases
+I Partial payment
+A resident can only pay I500 of a I1,500 due. Does the system allow partial payments? If yes, how is the
+remaining I1,000 tracked? Define this policy before launch and implement accordingly.
+I Payment made after due date — is late fee applied?
+If the resident pays at 11:59 PM on the due date vs. 12:01 AM the next day, is the late fee applied? The exact
+cut-off logic must be coded explicitly and documented so the committee can explain it.
+I Manual payment recorded twice by mistake
+A committee member records a cash payment. Another committee member records the same payment. Result:
+resident shows as paid twice. Prevention: require payment reference number for manual entries; flag duplicate
+reference numbers immediately.
+I Society upgrades/downgrades subscription mid-month
+If the society changes their plan with you halfway through a billing cycle, what happens to their current month's
+data and features? Define this in your subscription model before your first paying customer.
+I Razorpay refund after receipt issued
+A resident overpays or pays for the wrong invoice. Refund is processed through Razorpay. Your system must
+update the payment record, invalidate the original receipt, and generate a new one. Never leave a 'paid' status
+on a refunded payment.
+Complaints & Operations Edge Cases
+I Complaint filed against a committee member
+A resident complains about the secretary's behaviour. The secretary should not be able to see, assign, or close
+this complaint. Build a flag for 'complaint involves committee member' that routes it to a different committee
+member or a neutral reviewer.
+I Vendor assigned to complaint — vendor no longer works for society
+A vendor is removed from the directory after being assigned to 10 open complaints. Those complaints must not
+become orphaned. Add a 're-assign on vendor removal' workflow.
+I Resident rates a complaint as Unresolved — repeatedly
+A resident marks every resolution as unsatisfactory. After 2 reopen attempts, escalate automatically to the
+committee with a note. Do not allow infinite reopen loops.
+I Complaint filed for a flat that has no registered resident
+An unoccupied flat has a maintenance issue (water leak affecting neighbours). Allow committee to file
+complaints on behalf of a flat, linked to the flat not a user.
+Notices & Communication Edge Cases
+I Notice sent to wrong audience
+Committee selects 'Tower B' but accidentally includes Tower A residents. Implement a preview step showing
+recipient count before broadcast. Consider a 5-minute recall window after sending.
+I Critical notice — resident never acknowledges
+A notice requires acknowledgment (e.g., 'Lift will be off for maintenance — do not use'). Some residents never
+tap confirm. The system should send a reminder after 24 hours and flag the unacknowledged list for the
+committee.
+I WhatsApp group vs. individual messages
+Some societies run WhatsApp groups. Your app uses individual WhatsApp Business API messages. Make it
+clear to committees that your system messages individual residents, not groups. This is a common expectation
+mismatch that creates support confusion.
+Data & Security Edge Cases
+I Resident requests data deletion (DPDP Act)
+Under India's Digital Personal Data Protection Act 2023, a resident can request deletion of their personal data.
+You must be able to anonymise their name, phone number, and personal details while retaining financial
+records (which you need for audit purposes). Build this workflow before launch.
+I Society churns (stops paying your subscription)
+A society cancels their subscription. What happens to their data? Define a data retention policy: keep data for 90
+days in read-only mode, then delete. Give the committee a data export before deletion. Document this in your
+Terms of Service.
+I A committee member is removed mid-term
+The secretary is removed from the committee. Their access must be revoked immediately — not at next login.
+Committee admin must be able to remove a role and have the effect take place within seconds, not at the next
+session refresh.
+I AI conversation log stores sensitive data
+Residents may type personal grievances, financial situations, or health issues in the AI chat. This data is highly
+sensitive. Log the minimum necessary for debugging. Do not use conversation logs for AI training without
+explicit consent. Encrypt at rest.
+I Bulk SMS/WhatsApp blast used for spam
+A rogue committee member uses the notice system to send political messages or spam. Implement rate limits:
+max X notices per day per society. Flag unusually high send volumes for your super admin review.
+6. Quick-Reference Pre-Launch Security Checklist
+Use this checklist in the week before your pilot launch. Every item here is a go/no-go requirement.
+Authentication
+I OTP login works on iOS and Android with <10 second delivery
+I OTP expires after 10 minutes — verified server-side
+I Brute force lockout after 3 wrong OTP attempts (30-min lockout)
+I JWT tokens stored in secure device storage (not localStorage on web)
+I Session timeout active on committee web dashboard (30 min inactivity)
+I Super admin login requires 2-factor (OTP + email)
+I All super admin actions are logged with real staff ID
+Role-Based Access Control
+I All 6 roles defined and tested with automated test cases
+I Role checks happen on the server — not just the frontend/app
+I Treasurer cannot access resident management module
+I Residents cannot see other flats' payment data
+I Removed committee members lose access within 60 seconds
+I Security guard role (if Phase 2 at launch) limited to visitor log only
+Database Security
+I Row-Level Security policies enabled on all tables with society data
+I society_id always read from JWT token — never from user input
+I Audit log and payment tables are append-only (no UPDATE/DELETE permitted)
+I pgvector extension configured for AI document storage
+I Database hosted in India region (ap-south-1 or equivalent) for DPDP compliance
+I PII fields (phone numbers, personal details) encrypted at rest
+Payments
+I Razorpay webhook is the sole source of payment confirmation
+I Idempotency keys prevent double-charging on duplicate requests
+I Payment status shows PENDING (not FAILED) until webhook confirms
+I Manual payment recording requires reference number
+I Late fee calculation logic tested for date-edge cases (midnight cut-off)
+I Partial payment behaviour defined and implemented
+WhatsApp & Notifications
+I All WhatsApp message templates submitted and approved by Meta BEFORE launch
+I 24-hour conversation window logic implemented (freeform vs. template switch)
+I Opt-out handling works — opted-out residents never receive messages
+I Rate limiting on bulk WhatsApp sends (prevent Meta account ban)
+I Push notification failure does not break core app functionality
+AI Assistant
+I AI cannot state financial amounts from its own memory — must read from database
+I Confirmation step required before AI submits any complaint
+I Graceful fallback when AI API is down (manual options always available)
+I AI conversation logs encrypted and access-restricted
+I RAG fallback message works when no relevant document found
+Compliance & Data
+I DPDP Act data deletion workflow built and tested
+I Society data export available before subscription cancellation
+I Data retention policy documented in Terms of Service
+I Consent recorded at onboarding for WhatsApp messages
+I PostHog / analytics does not capture personal data in event properties
+This document should be reviewed and updated before each major feature release. Security is not a one-time setup
+— it is an ongoing practice. Share this document with your lead engineer and keep it version-controlled alongside
+your codebase.

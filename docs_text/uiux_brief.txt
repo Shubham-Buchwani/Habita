@@ -1,0 +1,640 @@
+UI / UX Design Brief
+AI Society Assistant — Visual Language, Component System & Screen Specifications
+This document defines the complete design system for the AI Society Assistant platform. It covers colour palette, typography,
+spacing, component states, screen-by-screen UX specifications for both the resident mobile app and committee web
+dashboard, interaction principles, copy guidelines, and accessibility requirements. All design decisions derive from two
+constraints: trust (handles money and official communication) and adoption (must feel effortless for residents aged 20–75).
+1. DESIGN PRINCIPLES
+Conversational First
+The AI chat interface is a primary navigation surface, not a buried feature. Residents should be able to accomplish 80% of
+tasks by typing naturally. Every screen should have a clear path to the AI assistant.
+One Tap to Core Value
+Paying dues, filing a complaint, and checking complaint status must never require more than 3 taps from the home screen.
+Count taps for every primary flow. If it exceeds 3, redesign.
+Trust Through Density
+This is not a social app. Avoid playful gradients, cartoon illustrations, or consumer-social aesthetics. The dark green palette
+signals authority, stability, and officiousness — the same qualities residents expect from their housing committee.
+Low-Literacy Resilience
+Every interactive element uses icon + text label (never icon-only). Minimum touch target: 44x44px. Minimum body font: 13px.
+Critical actions (Pay, Submit, Confirm) use full-width buttons. Error messages explain what went wrong and what to do next in
+plain language.
+WhatsApp as On-Ramp
+WhatsApp notifications must always deep-link into the relevant app screen. WhatsApp is an engagement layer; the app is the
+system of record. Never let WhatsApp replace a workflow — only initiate it.
+Adoption Over Features
+Every new screen added is a new friction point. Prefer progressive disclosure: show the simplest version first, reveal
+complexity on demand. A resident should understand what to do on any screen within 3 seconds of arrival.
+2. COLOUR PALETTE
+The palette is built on a single green family from near-black to near-white, with four semantic accent colours kept strictly
+purposeful. Dark green (#1A3D26) is the primary brand colour — used for navigation bars, primary buttons, and headers.
+White (#FFFFFF) is the primary surface for cards and content. The mint tint (#E8F5EE) provides subtle green-family
+background variation without muddying contrast.
+Swatc
+h
+Hex / Token
+Name
+Usage
+#0A1F12
+Green 900
+Darkest backgrounds, extreme contrast
+#1A3D26
+Green 700
+Primary — headers, nav bar, CTAs
+#2E6844
+Green 500
+Secondary buttons, active states
+#4A9B6A
+Green 400
+Accent, icons, highlights, progress bars
+#7CC49A
+Green 300
+Subtle borders, dividers, tags
+#E8F5EE
+Green 100
+Card backgrounds, mint tints
+#F4FAF6
+Green 050
+Page background (app screens)
+#FFFFFF
+White
+Primary text on dark, card surfaces
+#C62828
+Error Red
+Overdue, errors, critical alerts
+#E65100
+Warning Orange
+Warnings, pending states
+#F9A825
+Gold
+Star ratings, premium indicators
+#1565C0
+Info Blue
+Informational notices, links
+Colour Usage Rules
+•
+Never place Green 700 text on Green 500 background — insufficient contrast ratio.
+•
+White text on Green 700 (#1A3D26): passes WCAG AA at all sizes.
+•
+Green 400 (#4A9B6A) is accent only — never use for large background areas.
+•
+Error Red (#C62828) appears exclusively for: overdue payments, failed actions, critical alerts. Not decorative.
+•
+Gold (#F9A825) is used only for star ratings and 'founding society' premium badge. Never as a primary colour.
+•
+Dark mode: swap Green 050 → Green 900, White surfaces → Green 800. Keep Green 400 as accent.
+•
+All text must pass WCAG AA (4.5:1 for body, 3:1 for large text ≥18px).
+3. TYPOGRAPHY
+System fonts only at MVP (Inter/SF Pro on iOS, Roboto on Android, Inter on web). Avoids font loading latency and keeps
+bundle size minimal. Revisit custom typeface (e.g., Plus Jakarta Sans) after PMF. All sizes in points (sp on Android, pt on iOS)
+— these map roughly 1:1 to pixels at 1x.
+Role
+Font
+Size
+Weight
+Color
+Usage
+Display
+Helvetica
+24–28px
+Bold
+#1A3D26
+App name, onboarding hero
+Heading 1
+Helvetica
+20px
+Bold
+#1A3D26
+Screen titles
+Heading 2
+Helvetica
+16px
+Bold
+#1A3D26
+Section headers within screen
+Heading 3
+Helvetica
+14px
+SemiBold
+#245235
+Card titles, subsections
+Body Large
+Helvetica
+15px
+Regular
+#2A3A2E
+Primary readable content
+Body
+Helvetica
+13px
+Regular
+#2A3A2E
+Default body text, descriptions
+Body Small
+Helvetica
+12px
+Regular
+#5A7A62
+Secondary info, metadata
+Caption
+Helvetica
+11px
+Regular
+#5A7A62
+Timestamps, helper text
+Label / Tag
+Helvetica
+11px
+Bold
+#1A3D26
+Status chips, category tags
+Button
+Helvetica
+14px
+Bold
+#FFFFFF
+Primary CTA labels
+Mono / Code
+Courier
+12px
+Regular
+#1A3D26
+Ticket IDs, payment refs
+Typography Rules
+•
+Line height: always 1.4–1.6x font size for body text. Never below 1.3x.
+•
+Letter spacing: 0 for body, +0.5px for ALL-CAPS labels, -0.5px for large display text.
+•
+Text alignment: left-aligned always. Centre-align only for onboarding hero text and empty states.
+•
+Truncation: single-line labels truncate with ellipsis. Never truncate amounts or status labels.
+•
+Numbers (amounts, counts, IDs): always Courier/monospace for scannability and alignment.
+•
+Hindi/regional language: use Noto Sans Devanagari — do not rely on system default, it renders inconsistently.
+•
+Maximum line length: 66 characters for body text (about 320px at 13px). Use padding to constrain.
+4. SPACING SYSTEM & LAYOUT GRID
+Base unit: 4px. All spacing values are multiples of 4. Mobile screens use 16px (space-4) horizontal edge padding. Cards use
+16px inner padding. Sections within a screen separated by 24px. Bottom navigation bar height: 56px + safe area inset.
+Token
+Value
+Usage
+space-1
+4px
+Icon-to-label gap, tight inline spacing
+space-2
+8px
+Input field inner padding (top/bottom), tag gap
+space-3
+12px
+List item padding, small card inner padding
+space-4
+16px
+Standard component padding, section gap inside card
+space-5
+20px
+Card outer margin, screen edge padding
+space-6
+24px
+Between major sections on a screen
+space-8
+32px
+Between cards in a list
+space-12
+48px
+Hero sections, onboarding screen breathing room
+Layout Grid — Mobile (React Native)
+•
+Screen edge padding: 16px left and right (space-4) on all screens.
+•
+Full-width elements (buttons, banners, input fields): span edge-to-edge within the 16px padding.
+•
+Cards: 16px inner padding, 12px corner radius (border-radius: 12), 1px border #C8DFD0, shadow: 0 1px 3px rgba(0,0,0,0.08).
+•
+Bottom navigation: 5 icons max. Labels mandatory (no icon-only). Active state: Green 700 fill.
+•
+Top navigation bar: Green 700 background, white title, back arrow left-aligned.
+•
+Safe areas: respect iOS notch and Android status bar — use SafeAreaView / useSafeAreaInsets.
+•
+List items: minimum 56px height, 16px padding top/bottom, divider line #C8DFD0 1px.
+Layout Grid — Web Dashboard (Next.js)
+•
+Max content width: 1280px, centred.
+•
+Left sidebar: 220px fixed, Green 900 background, white text.
+•
+Content area: fluid, 24px inner padding.
+•
+Top header bar: 56px, Green 700, society name + committee member name + notifications icon.
+•
+Responsive breakpoints: 1024px (collapse sidebar to icon rail), 768px (mobile-first view for committee checking on phone).
+•
+Data tables: alternating row background White/#F4FAF6, header row Green 700 + white text.
+•
+Form inputs: 40px height, 12px padding, 1px border #C8DFD0, focus state: 2px Green 400 outline.
+5. COMPONENT SPECIFICATIONS
+Primary Button
+State
+Background
+Text
+Border
+Notes
+Default
+#1A3D26
+#FFFFFF
+None
+Full-width on mobile
+Pressed
+#0A1F12
+#FFFFFF
+None
+Darken bg on press
+Disabled
+#9DB8A4
+#FFFFFF
+None
+Opacity 50%, non-tappable
+Loading
+#1A3D26
+—
+None
+Spinner (white) centred; disable tap
+Secondary Button
+State
+Background
+Text
+Border
+Notes
+Default
+Transparent
+#1A3D26
+1.5px #1A3D26
+Use for cancel, back, secondary actions
+Pressed
+#E8F5EE
+#1A3D26
+1.5px #1A3D26
+Mint tint fill on press
+Disabled
+Transparent
+#9DB8A4
+1px #9DB8A4
+Status Chip
+Status
+Background
+Text Colour
+Label
+Submitted
+#E3F2FD
+#1565C0
+Submitted
+Assigned
+#FFF8E1
+#E65100
+Assigned
+In Progress
+#E8F5EE
+#2E6844
+In Progress
+Resolved
+#E8F5EE
+#1A3D26
+Resolved
+Closed
+#F5F5F5
+#5A7A62
+Closed
+Paid
+#E8F5EE
+#1A3D26
+Paid
+Pending
+#FFF8E1
+#E65100
+Pending
+Overdue
+#FFEBEE
+#C62828
+Overdue
+Critical
+#FFEBEE
+#C62828
+Critical — use sparingly
+Input Field
+State
+Border
+Label Colour
+Notes
+Default
+1px #C8DFD0
+#5A7A62
+Floating label above on focus
+Focused
+2px #4A9B6A
+#1A3D26
+Green 400 outline
+Filled
+1px #C8DFD0
+#1A3D26
+Label stays above
+Error
+1.5px #C62828
+#C62828
+Error message below in red
+Disabled
+1px #E0E0E0
+#9DB8A4
+Background #F5F5F5
+Alert / Banner Component
+Type
+Icon
+Background
+Border Left
+When to use
+Error
+
+#FFEBEE
+4px #C62828
+Payment failed, complaint submission failed
+Warning
+I
+#FFF3E0
+4px #E65100
+Due date approaching, unconfirmed resolution
+Success
+
+#E8F5EE
+4px #2E6844
+Payment received, complaint submitted
+Info
+I
+#E3F2FD
+4px #1565C0
+Society notices, system updates
+6. SCREEN SPECIFICATIONS — RESIDENT MOBILE APP
+6.1 Splash & Login Screen
+Element
+Spec / Behaviour
+Top 40%
+Green 700 background. App logo centred. Tagline below logo.
+Bottom 60%
+White card (top corners rounded 24px). Phone input field with +91 prefix. 'Send OTP' primary button (full width).
+Tagline copy
+'Your society, simplified.' — Short, not salesy. Avoid 'AI-powered' on login screen.
+Social proof
+Below button: small grey text showing society count, e.g. '47 societies trust [App Name]' — update as you grow.
+Error state
+If OTP fails: red banner 'Incorrect OTP. Please try again.' — do not clear the phone field.
+Navigation
+No back button. No sign-up vs login distinction — phone+OTP handles both.
+6.2 Onboarding — Society Selection
+Element
+Spec / Behaviour
+Search bar
+Full-width, autofocused. Searches society name + city in real-time.
+Results list
+Society name (bold), city, flat count. Tap to select. OR: 'Scan QR Code' button below search — for committee's printe
+Empty state
+If no results: 'Society not found? Ask your committee to register at [URL].' — never a dead end.
+Back navigation
+Arrow top-left. Do not use 'Cancel' — resident may be mid-flow.
+6.3 Home Screen ← Most Important Screen
+Element
+Spec / Behaviour
+Nav bar
+Green 700. Left: hamburger (profile/settings). Centre: Society name. Right: notification bell with unread count badge.
+Alert card (top)
+Full-width card. Priority system per Flow Map section 8. If overdue: red left border, amount, 'Pay Now' button. If in-pro
+Quick Actions grid
+2x2 grid below alert: [Pay Dues] [Raise Complaint] [Notices] [Ask AI]. Icons + labels. Green 700 icon colour on white 
+AI chat shortcut
+Floating action button (FAB), bottom-right. Green 400 background, white chat icon. Always visible.
+Recent activity feed
+Below quick actions: last 3 complaints/notices/payments as compact list items. 'View all' link at bottom.
+Bottom navigation
+5 items: Home | Complaints | Pay | Notices | More. Active item: Green 700 fill. Inactive: Gray.
+6.4 AI Chat Screen
+Element
+Spec / Behaviour
+Header
+Green 700. 'Ask [App Name]' as title. No back button if accessed via FAB — use X (close).
+Message bubbles
+Resident: right-aligned, Green 700 background, white text. AI: left-aligned, white card, Green 700 text.
+Suggested prompts
+First open: show 4 chips below empty state: 'Check my dues' / 'Raise a complaint' / 'Society notices' / 'Book clubhous
+Typing indicator
+3-dot animation (Green 400) while AI processes. Max 3 second wait — show 'Still thinking...' after 3s.
+Structured results
+If AI creates a complaint: show a confirmation card (not just text) with details + 'Confirm & Submit' button.
+WhatsApp handoff
+Footer: 'Continue on WhatsApp' button. Opens WA with pre-filled message to society number.
+Input field
+Multi-line, max 3 rows before scroll. Send button (arrow, Green 400) appears when text entered. Mic icon for voice (P
+6.5 Dues & Payments Screen
+Element
+Spec / Behaviour
+Current month card
+Large card at top: amount due, due date, status chip. If overdue: red background tint. 'Pay IX,XXX' primary button (f
+Payment history
+List below: each row = month, amount, date paid, payment method icon, receipt icon (tappable → PDF). Alternating b
+Pending invoices
+If multiple months overdue: show each as separate card with individual 'Pay' button OR 'Pay All (IX,XXX)' consolida
+Auto-pay toggle
+Settings section below history: 'Auto-pay on [due date]'. Toggle. Requires UPI mandate setup via Razorpay.
+Receipt download
+Tapping receipt icon downloads PDF to device. Also: share icon to forward on WhatsApp.
+6.6 Complaints Screen
+Element
+Spec / Behaviour
+Tab bar
+'My Complaints' (default) | 'All Society' (shows block-level complaints, read-only)
+Complaint card
+Category icon + category label + one-line description + status chip + time ago. Tap to expand detail.
+Detail view
+Full description, photos (tappable gallery), assigned vendor name + ETA, status timeline (submitted → assigned → in
+New complaint FAB
+Green 400 + icon at bottom right. Also accessible from home screen quick action.
+New complaint form
+Step 1: Category selection (6 tiles with icons). Step 2: Description (text) + Photo upload. Step 3: Review + Submit. P
+Empty state
+'No complaints — your society is running smoothly I' with green leaf icon.
+6.7 Notices Screen
+Element
+Spec / Behaviour
+Filter chips
+Horizontal scroll: All | Urgent | General | Events | Maintenance | Financial
+Notice card
+Category colour-coded left border (red=urgent, green=general). Title, truncated preview (2 lines), timestamp, read ind
+Detail view
+Full notice with formatted body. If requires_ack: sticky 'I have read and acknowledged this notice' button at bottom.
+Unread badge
+Bottom nav 'Notices' tab shows unread count badge (Green 400, white number).
+6.8 Events & Amenities Screen
+Element
+Spec / Behaviour
+Two tabs
+'Events' | 'Book Amenity'
+Events list
+Calendar-style list. Event card: name, date/time, location, RSVP status chip. 'RSVP' button.
+Amenity booking
+Grid of amenity cards (Clubhouse, Gym, Pool). Tap → date picker → time slot picker (available = green, taken = grey
+Booking confirmation
+Full-screen success state: booking details + add to phone calendar option.
+7. SCREEN SPECIFICATIONS — COMMITTEE WEB DASHBOARD
+7.1 Overview / Home
+Element
+Spec / Behaviour
+Metric cards row
+4 cards: Open Complaints | Collection Rate % | Active Residents | Pending Approvals. Green 700 number, label belo
+Collection bar
+Visual progress bar (Green 400 fill). 'X of Y flats paid this month.' Link → billing detail.
+Recent complaints
+Last 5 complaints as compact table. Status chip + assign button inline. Link → complaints page.
+Recent notices
+Last 3 notices sent. Delivery rate %. Link → notice detail.
+AI weekly digest
+Card at bottom: AI-generated 3-sentence summary of society health this week. Refresh button.
+7.2 Complaint Inbox
+Element
+Spec / Behaviour
+Filters
+Status (multi-select chips) | Category | Block | Urgency | Date range. 'Clear filters' link.
+Table view
+Columns: # | Flat | Category | Description (truncated) | Urgency chip | Status chip | Assigned to | Created | Actions.
+Kanban toggle
+Button to switch table → Kanban (columns: Submitted / Assigned / In Progress / Resolved). Drag-and-drop to update
+Bulk actions
+Checkbox select multiple → bulk assign or bulk status update.
+Detail panel
+Click row → right-side panel slides in (no full page nav). Shows full complaint + photo gallery + status history timeline
+Assign dropdown
+Search vendors/staff by name or category. Shows their current open complaint count.
+SLA indicator
+Overdue SLA: red row highlight + 'OVERDUE' badge. Due soon: yellow highlight.
+7.3 Billing & Collections
+Element
+Spec / Behaviour
+Summary row
+Total billed this month | Total collected | Outstanding | Overdue count. Download report button.
+Flat-wise table
+Flat | Resident | Amount | Status chip | Paid date | Method | Actions (Record manual, Send reminder, Waive).
+Bulk reminder
+Select overdue flats → 'Send WhatsApp Reminder' to all selected. Preview message before send.
+Manual payment modal
+Fields: Flat, Amount, Date, Method (cash/cheque), Notes, Upload proof. Saves with recorded_by logged.
+Invoice generation
+Auto on 1st of month (cron). Manual override: 'Generate Now' button for mid-cycle corrections.
+Late fee toggle
+Per-invoice: 'Apply late fee' toggle. Overrides default rule for exceptional cases.
+7.4 Notice Composer
+Element
+Spec / Behaviour
+Title field
+Required. Max 80 chars. Character counter.
+AI Draft button
+'Draft with AI' — opens modal. Committee types rough instruction → AI returns formatted notice. Committee edits in m
+Body editor
+Rich text: bold, italic, bullet list, paragraph. Preview button shows mobile render.
+Audience selector
+Radio: All residents | Specific block | Specific flats. If block/flat: multi-select dropdown.
+Channel checkboxes
+App Feed (always on) | Push Notification | WhatsApp. WhatsApp shows template preview.
+Schedule
+Send now (default) | Schedule: date-time picker.
+Acknowledgment
+Toggle: 'Require resident acknowledgment'. Shows acknowledgment tracking after send.
+Delivery report
+After send: page shows sent/delivered/read counts per channel. Sortable by unread.
+7.5 Resident Directory
+Element
+Spec / Behaviour
+Filters
+Block | Flat type | Resident type (owner/tenant) | Status (verified/pending)
+Table
+Flat | Name | Phone | Type | WhatsApp opted-in | Dues status | Move-in date | Actions
+Pending approvals
+Tab: residents who requested flat access, awaiting committee approval. Approve/Reject buttons.
+Flat detail
+Click flat → see all residents (including historical) + complaint history + payment history.
+Bulk import
+'Import residents' button → CSV template download → upload → validation preview → confirm import.
+8. COPY & TONE OF VOICE GUIDELINES
+General Tone
+Respectful, efficient, slightly formal. Not stiff. Not casual. Think: competent building manager who respects your time. Never
+use jargon (no 'onboarding', no 'dashboard', no 'ecosystem' in resident-facing copy). Use active voice always.
+Buttons
+State the exact action: 'Pay I2,500' not 'Submit'. 'File Complaint' not 'Continue'. 'Send OTP' not 'Next'. The button label is the
+action — make it unambiguous.
+Error Messages
+Format: [What went wrong]. [What to do]. Example: 'Payment could not be processed. Please check your UPI ID and try again,
+or use a different payment method.' Never: 'Something went wrong.' Never expose technical errors to residents.
+Empty States
+Turn empty into an invitation. 'No complaints yet — your society is running smoothly.' Always include a call-to-action in the
+empty state where relevant.
+Success States
+Confirm specifically: 'Complaint #1042 filed. The committee has been notified.' not 'Success!' Include the next relevant action:
+'Track status in Complaints.'
+AI Responses
+AI must never say 'I'm sorry, I don't have that information.' Instead: 'I don't have an answer for that — please contact your
+committee secretary directly.' AI responses should feel like a helpful neighbour, not a corporate chatbot.
+WhatsApp Messages
+Start with society name in bold. Be specific. Include amounts, dates, complaint numbers. Keep under 160 characters where
+possible. Always include a deep-link CTA button. Example: 'Green Valley Ph2: Maintenance due I2,500 — due 5 June. Pay
+now: [link]'
+Hindi / Regional
+Translate at the word level, not the sentence level. Avoid word-for-word translations that sound unnatural. Prefer commonly
+used English loan-words in Hindi contexts (e.g., 'complaint' is widely understood; use it rather than the formal Hindi equivalent).
+9. ACCESSIBILITY REQUIREMENTS
+Requirement
+Standard
+Implementation
+Colour contrast — body text
+WCAG AA (4.5:1)
+All body text on white: Green 700 (#1A3D26) = 9.6:1 
+Colour contrast — large text
+WCAG AA (3:1)
+Green 400 (#4A9B6A) on white = 3.2:1 — use only for large text/icons
+Touch targets
+44x44px minimum
+All buttons, list items, icons must meet minimum. Expand tap area with padding if icon is smalle
+Font scaling
+Support up to 200% system font scale
+Use sp units (Android) / Dynamic Type (iOS). Test at Large and XXL accessibility sizes.
+Screen reader
+Full VoiceOver/TalkBack support
+All interactive elements have accessibilityLabel. Custom components declare roles. Images hav
+Reduced motion
+Respect prefers-reduced-motion
+Disable entrance animations, skeleton shimmer, and FAB scale effects if reduced motion is on.
+Focus indicators
+Visible keyboard focus
+Web dashboard: 2px Green 400 outline on all focusable elements. Never remove focus ring.
+Language support
+Hindi + 1 regional at launchNoto Sans Devanagari for Hindi. Separate translation file per language. RTL layout not required
+Error identification
+WCAG 1.3.1
+Errors not communicated by colour alone — include icon + text label alongside red colour.
+Timeout warnings
+WCAG 2.2.1
+Session expiry: warn 2 mins before with option to extend. Do not silently expire mid-payment flo
+10. MICRO-INTERACTIONS & MOTION
+Button press: Scale to 0.96 on press, back to 1.0 on release. Duration: 100ms. Easing: ease-out. This is the only animation a
+resident needs to feel responsiveness.
+Screen transitions: Standard React Navigation stack slide (right-to-left, 300ms). No custom animated transitions at MVP —
+they slow perceived performance.
+Payment success: Single moment of delight: green checkmark draws in (200ms), then card slides up from bottom showing
+receipt summary. One second of celebration, then normal state.
+Complaint submitted: Brief green flash on the submit button (100ms) + haptic feedback (iOS:
+UIImpactFeedbackGenerator.medium). Navigates to complaint detail.
+AI typing indicator: 3-dot pulse, Green 400, 400ms cycle. Consistent — never change this animation; it becomes the AI's
+recognizable signature.
+Skeleton loading: Grey shimmer on card placeholders during data fetch. Only on first load — use cached data immediately on
+subsequent visits.
+Pull to refresh: Standard iOS/Android pull-to-refresh. Green spinner. No custom animation.
+FAB: Entrances: scale from 0 to 1, 200ms, spring easing. Do not animate on every scroll — only on initial screen appearance.
+UI/UX Brief v1.0 — AI Society Assistant | Primary palette: Dark Green (#1A3D26) + White | All specs target React Native (Expo) mobile + Next.js web |
+Revisit custom typeface and dark mode after PMF

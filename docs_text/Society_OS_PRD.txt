@@ -1,0 +1,767 @@
+Society OS — PRD
+Confidential Draft
+PRODUCT REQUIREMENTS DOCUMENT
+Society OS
+An AI-Native Operating System for Housing Society Management
+("Society OS" is a working title — to be finalized)
+Version 1.0
+June 2026
+Prepared by: Product Team
+Status: Draft for Review
+Page 1 of 16
+Society OS — PRD
+Confidential Draft
+Table of Contents
+1. Executive Summary....................................................................................................3
+2. Problem Statement......................................................................................................3
+2.1 For Committees...................................................................................................................3
+2.2 For Residents......................................................................................................................3
+2.3 Why Existing Solutions Fall Short........................................................................................3
+3. Target Users................................................................................................................. 4
+4. Core Features.............................................................................................................. 4
+4.1 Resident App.......................................................................................................................5
+4.2 Committee / Admin Web Dashboard...................................................................................7
+4.3 WhatsApp Integration..........................................................................................................9
+5. End-to-End User Flow.................................................................................................9
+5.1 Resident Onboarding...........................................................................................................9
+5.2 Filing and Resolving a Complaint........................................................................................9
+5.3 Paying Maintenance Dues.................................................................................................10
+5.4 Asking the AI Assistant......................................................................................................10
+5.5 Committee: Broadcasting a Notice....................................................................................10
+5.6 Committee: Resolving a Complaint...................................................................................10
+6. MVP Scope................................................................................................................. 12
+6.1 In Scope for MVP..............................................................................................................12
+6.2 Explicitly Deferred to Phase 2 (Months 6–12)...................................................................13
+6.3 Phase 3 (Year 2+)............................................................................................................. 13
+7. Non-Goals — What We Are Deliberately NOT Building in V1................................13
+8. Success Metrics........................................................................................................13
+8.1 North Star Metric...............................................................................................................14
+8.2 Secondary Product Metrics...............................................................................................14
+8.3 Business Metrics...............................................................................................................14
+9. Risks & Assumptions................................................................................................15
+9.1 Key Assumptions...............................................................................................................15
+9.2 Key Risks...........................................................................................................................15
+10. Appendix: Reference Materials..............................................................................16
+Page 2 of 16
+Society OS — PRD
+Confidential Draft
+1. Executive Summary
+Society OS is an AI-native platform that replaces the fragmented mix of WhatsApp groups, 
+paper registers, and phone calls that Indian housing societies currently rely on. It gives 
+residents a single conversational interface — accessible through a mobile app and WhatsApp 
+— for filing complaints, paying maintenance dues, receiving notices, and getting answers about 
+their society. It gives committees (often unpaid volunteers) a dashboard that automates the 
+repetitive administrative work of running a residential community: billing, collections, complaint 
+routing, and communication.
+This document defines what we are building in Version 1 (V1), who it is for, the problems it 
+solves, the features in scope (and explicitly out of scope), how a user moves through the 
+product end to end, and how we will know if it's working.
+Product Vision
+“Society OS is an AI-native operating system for housing societies that replaces fragmented 
+WhatsApp groups, registers, and phone calls with a single conversational platform — 
+accessible via app and WhatsApp — that handles complaints, payments, communication, and 
+governance for committees and residents.”
+2. Problem Statement
+Three groups experience the same underlying problem from different angles: there is no shared, 
+structured system of record for a housing society. Everything lives in someone's head, a 
+WhatsApp thread, or an Excel sheet on a committee member's laptop.
+2.1 For Committees
+•
+Committee members are typically unpaid residents volunteering alongside full-time jobs, 
+yet they absorb hours per week chasing late payments, fielding repeat complaints, and 
+manually drafting notices.
+•
+WhatsApp groups become unmanageable at scale — important notices get buried under 
+casual chatter, and there is no reliable way to confirm who has actually seen a critical 
+message.
+•
+Complaint tracking on paper or spreadsheets makes it impossible to spot patterns (e.g., a 
+lift that fails every month) or prove SLA compliance.
+2.2 For Residents
+•
+Residents have no visibility into the status of a complaint once it's been raised — it 
+disappears into a WhatsApp message or a register entry.
+•
+Dues and payment status are often unclear until a late notice or an awkward conversation 
+in the lobby.
+•
+Important notices are easy to miss inside high-volume WhatsApp groups.
+Page 3 of 16
+Society OS — PRD
+Confidential Draft
+2.3 Why Existing Solutions Fall Short
+Established players such as MyGate, ApnaComplex, and NoBrokerHood solve the basic 
+digitization problem but were built before the current generation of conversational AI. They are 
+dashboard-heavy, require residents to learn a new app interface rather than interact naturally, 
+and have shallow automation — a notice still has to be typed manually, a complaint still has to 
+be manually triaged and assigned.
+3. Target Users
+Society OS serves five personas across two sides of the product — the resident-facing app and 
+the committee-facing dashboard — plus a future security-guard persona.
+Persona
+Type
+Profile & Motivation
+Committee 
+Secretary
+Primary Buyer
+40–60 years old, low-to-medium tech comfort, manages 
+the society part-time. Wants to reduce personal workload 
+and the volume of resident complaints directed at them 
+personally.
+Treasurer
+Secondary Buyer
+Cares specifically about collection rates, outstanding 
+dues, and clean financial reporting for AGM 
+presentations.
+Resident-Owner
+Primary User
+Wants transparency — clear dues, real-time complaint 
+status, and confidence that notices are reaching them. 
+Moderate, steady engagement.
+Resident-Tenant
+Primary User
+Lower investment in society governance. Uses the app 
+mainly for complaints and notices. Often resistant to 
+onboarding — the hardest segment to activate.
+Security Guard
+Phase 2 Persona
+Low tech literacy. Needs an extremely simple, low-friction 
+interface for visitor logging. Not in V1 scope but 
+documented for forward compatibility.
+Page 4 of 16
+Society OS — PRD
+Confidential Draft
+4. Core Features
+Every feature below is tagged Must-Have (required for V1 launch) or Nice-to-Have (valuable, 
+but deferrable without compromising the core value proposition). This classification reflects the 
+MVP boundary defined in Section 6 — features marked Nice-to-Have here are generally Phase 
+2/3 items, not cut entirely.
+4.1 Resident App
+Onboarding & Identity
+Feature
+Description
+Priority
+Phone number + OTP login
+Primary authentication method; no passwords.
+MUST-HAVE
+Flat/unit linking
+Resident selects tower/block + flat number; 
+committee approves or auto-verifies against a pre-
+loaded resident list.
+MUST-HAVE
+Owner vs. Tenant role 
+selection
+Determines default permissions and committee 
+visibility.
+MUST-HAVE
+Multiple family members per 
+flat
+Sub-profiles under one flat unit.
+NICE-TO-
+HAVE
+Profile photo, emergency 
+contact, vehicle details
+Basic profile completeness.
+MUST-HAVE
+Move-out/move-in flow
+Structured tenant offboarding and owner handover.
+NICE-TO-
+HAVE
+Complaints / Maintenance Requests
+Feature
+Description
+Priority
+Submit complaint with 
+category
+Plumbing, electrical, lift, security, housekeeping, 
+parking, other.
+MUST-HAVE
+Photo/video attachment
+Visual evidence attached to a complaint.
+MUST-HAVE
+AI auto-categorization & 
+urgency tagging
+Reduces manual triage by the committee.
+MUST-HAVE
+Live status tracking
+Submitted → Assigned → In Progress → Resolved 
+→ Closed.
+MUST-HAVE
+Assigned vendor/staff + ETA 
+visible to resident
+Transparency on who is handling the issue and 
+when.
+MUST-HAVE
+Resident confirmation of 
+resolution
+Close-the-loop rating before a ticket is fully closed.
+MUST-HAVE
+Complaint history log
+Full record of past complaints per resident.
+MUST-HAVE
+SLA escalation path
+Auto-notify committee if unresolved past SLA.
+NICE-TO-
+HAVE
+Page 5 of 16
+Society OS — PRD
+Confidential Draft
+Payments
+Feature
+Description
+Priority
+View maintenance dues
+Current, pending, and overdue amounts.
+MUST-HAVE
+One-tap payment
+UPI, cards, netbanking via Razorpay.
+MUST-HAVE
+Auto-generated digital receipts
+Issued immediately on successful payment.
+MUST-HAVE
+Payment history ledger
+Full transaction record per flat.
+MUST-HAVE
+Downloadable invoice (PDF)
+For resident record-keeping.
+MUST-HAVE
+Recurring auto-pay setup
+Optional standing instruction for monthly 
+maintenance.
+NICE-TO-
+HAVE
+Late fee calculation display
+Shown transparently before payment.
+MUST-HAVE
+Ad-hoc payments
+Special collections, event fees, fines.
+NICE-TO-
+HAVE
+Notices & Announcements
+Feature
+Description
+Priority
+Society-wide notice feed
+Central, chronological feed of all notices.
+MUST-HAVE
+Block/tower-specific notices
+Targeted distribution.
+MUST-HAVE
+Read/unread tracking
+Per-resident delivery confidence for the committee.
+MUST-HAVE
+Push + WhatsApp mirrored 
+delivery
+Same notice delivered on both channels.
+MUST-HAVE
+Notice categories
+Urgent, general, event, maintenance.
+MUST-HAVE
+Mandatory acknowledgment 
+for critical notices
+“I have read this” tap-to-confirm.
+NICE-TO-
+HAVE
+Events & Amenity Booking
+Feature
+Description
+Priority
+Society event calendar + RSVP
+Browse and respond to upcoming events.
+NICE-TO-
+HAVE
+Amenity booking
+Clubhouse, gym slot, pool slot, etc., with conflict 
+prevention.
+NICE-TO-
+HAVE
+Booking payment
+For amenities that carry a fee.
+NICE-TO-
+HAVE
+AI Assistant (Core Differentiator)
+Feature
+Description
+Priority
+Conversational chat interface
+Text-based AI assistant inside the app.
+MUST-HAVE
+FAQ answering
+Maintenance due, gym timing, next event, complaint 
+status.
+MUST-HAVE
+Natural-language complaint 
+“My tap is leaking” auto-creates a structured 
+MUST-HAVE
+Page 6 of 16
+Society OS — PRD
+Confidential Draft
+Feature
+Description
+Priority
+filing
+complaint.
+Society document Q&A (RAG)
+Answers grounded in bye-laws, notices, and 
+meeting minutes.
+MUST-HAVE
+Multilingual support
+Hindi / English toggle at minimum.
+MUST-HAVE
+WhatsApp-based AI assistant
+Same underlying AI accessible via the society's 
+WhatsApp number.
+MUST-HAVE
+Voice input
+Spoken queries instead of typing.
+NICE-TO-
+HAVE
+Visitor & Gate Management, Community/Marketplace, Notifications, Documents
+Feature
+Description
+Priority
+Visitor pre-approval & QR/OTP 
+gate entry
+Phase 2 — documented now for forward 
+compatibility.
+NICE-TO-
+HAVE
+Delivery/parcel alerts
+Phase 2.
+NICE-TO-
+HAVE
+Buy/sell/rent listings, service 
+directory
+Phase 2 marketplace features.
+NICE-TO-
+HAVE
+Push + WhatsApp + SMS 
+fallback notifications
+SMS reserved for critical alerts only (payment 
+failure, security).
+MUST-HAVE
+Bye-laws & MOM document 
+repository
+Resident-accessible read-only archive.
+MUST-HAVE
+NOC requests
+Resident requests, committee approves digitally.
+NICE-TO-
+HAVE
+Page 7 of 16
+Society OS — PRD
+Confidential Draft
+4.2 Committee / Admin Web Dashboard
+Complaint Management
+Feature
+Description
+Priority
+Centralized complaint inbox
+Filter by status, category, block, urgency.
+MUST-HAVE
+Assign complaint to 
+vendor/staff
+Single action from the inbox.
+MUST-HAVE
+Internal notes on complaints
+Committee-only context not visible to residents.
+MUST-HAVE
+SLA tracking & breach alerts
+Flags overdue tickets automatically.
+NICE-TO-
+HAVE
+Bulk status updates
+Update multiple tickets at once.
+NICE-TO-
+HAVE
+Complaint analytics
+Most common issues, resolution time trends.
+NICE-TO-
+HAVE
+Resident & Flat Management
+Feature
+Description
+Priority
+Master resident database 
+(CRUD)
+Single source of truth for all residents.
+MUST-HAVE
+Bulk import residents (CSV)
+Fast onboarding for existing societies.
+MUST-HAVE
+Flat-wise ownership/tenancy 
+records
+Historical and current occupancy.
+MUST-HAVE
+Resident verification/approval 
+queue
+Committee gatekeeping for new sign-ups.
+MUST-HAVE
+Financial Management
+Feature
+Description
+Priority
+Maintenance billing setup
+Per-flat, per-sqft, or flat-rate models.
+MUST-HAVE
+Auto-generated monthly 
+invoices
+Cron-driven, based on billing config.
+MUST-HAVE
+Payment collection dashboard
+Paid / pending / overdue at a glance.
+MUST-HAVE
+Manual payment recording
+Cash/cheque entry with audit trail.
+MUST-HAVE
+Late fee/penalty rule 
+configuration
+Committee-defined rules applied automatically.
+MUST-HAVE
+Reminder automation
+Auto WhatsApp/push reminders for due/overdue 
+payments.
+MUST-HAVE
+Financial reports
+Collection %, outstanding dues, income/expense 
+summary.
+MUST-HAVE
+Expense tracking (accounting-
+lite)
+Vendor payments, utility bills.
+NICE-TO-
+HAVE
+Page 8 of 16
+Society OS — PRD
+Confidential Draft
+Announcements, Events, Staff & Vendor Management
+Feature
+Description
+Priority
+Compose & broadcast notices
+Targeted to all / block / specific flats.
+MUST-HAVE
+AI-assisted notice drafting
+“Write a notice about water tank cleaning on 
+Sunday.”
+MUST-HAVE
+Dual-channel send (app + 
+WhatsApp)
+Single compose, simultaneous delivery.
+MUST-HAVE
+Scheduled notices
+Send at a future date/time.
+NICE-TO-
+HAVE
+Create/manage events & 
+amenities
+Configure capacity, fee, time slots.
+NICE-TO-
+HAVE
+Staff directory
+Security, housekeeping, contracted electricians, etc.
+MUST-HAVE
+Vendor directory with 
+ratings/history
+Assign vendors to complaint categories.
+MUST-HAVE
+AI & Analytics, Governance, Reports
+Feature
+Description
+Priority
+AI-generated society health 
+digest
+Weekly summary: top complaints, collection rate, 
+engagement.
+NICE-TO-
+HAVE
+Meeting summary generation
+Upload MOM audio/notes → AI summary.
+NICE-TO-
+HAVE
+Committee member roles & 
+permissions
+President, Secretary, Treasurer with distinct access 
+levels.
+MUST-HAVE
+Document repository 
+management
+Bye-laws, AGM minutes.
+MUST-HAVE
+NOC approval workflow
+Digital sign-off by committee.
+NICE-TO-
+HAVE
+Audit log
+Who changed what, when.
+MUST-HAVE
+Exportable PDF/Excel reports
+Financial, complaints, occupancy.
+MUST-HAVE
+Page 9 of 16
+Society OS — PRD
+Confidential Draft
+4.3 WhatsApp Integration
+WhatsApp is treated as a first-class channel, not an afterthought, because it is already the 
+default communication tool for Indian housing societies. All integration uses the official Meta 
+WhatsApp Business Cloud API — unofficial/third-party APIs are explicitly excluded due to ban 
+risk.
+Feature
+Description
+Priority
+Notices & payment reminders via 
+WhatsApp
+Delivered with deep links back to the relevant app 
+screen.
+MUST-HAVE
+Complaint status updates via 
+WhatsApp
+Resident notified at each status change.
+MUST-HAVE
+AI assistant inside WhatsApp
+Same backend AI, accessible without opening the 
+app.
+MUST-HAVE
+Two-way sync
+Resident can reply on WhatsApp to file a 
+complaint or ask a question, syncing into the app 
+backend.
+MUST-HAVE
+Template message approval 
+workflow
+Meta requires pre-approval for outbound 
+notification templates.
+MUST-HAVE
+Opt-in/opt-out management
+Required for compliance.
+MUST-HAVE
+5. End-to-End User Flow
+This section traces how a resident and a committee admin move through the product from first 
+contact to ongoing use. These flows define the screens and states that must exist in V1; they 
+should be translated into wireframes during design.
+5.1 Resident Onboarding
+1. Download the app or open it via a QR code on a committee-distributed poster.
+2. Enter phone number → receive and confirm OTP.
+3. Select society (search, or scan QR code) → select block/tower + flat number.
+4. Choose Owner or Tenant role.
+5. If the flat already has a primary resident, a request is sent to that resident or the 
+committee for approval; if this is the first resident for that flat, the request goes to an auto-
+approval or committee verification queue.
+6. Complete profile (name, photo, emergency contact) → arrive at the Home screen.
+5.2 Filing and Resolving a Complaint
+7. From the Home screen, resident taps “Raise Complaint” or types directly into AI Chat 
+(e.g., “my tap is leaking”).
+Page 10 of 16
+Society OS — PRD
+Confidential Draft
+8. Category is selected manually or auto-detected by the AI; resident adds a description and 
+optional photo/video.
+9. AI assigns an urgency tag; resident submits and receives a ticket ID.
+10. Behind the scenes, the committee dashboard is notified and a vendor is assigned.
+11. Resident receives push/WhatsApp updates as the status changes (Assigned → In 
+Progress → Resolved).
+12. On resolution, the resident confirms and rates the fix; the ticket is then closed.
+5.3 Paying Maintenance Dues
+13. From Home, resident opens the “Dues” tab and sees current, pending, and overdue 
+amounts.
+14. Resident taps “Pay Now” → completes payment via Razorpay (UPI / card / netbanking).
+15. A webhook confirms payment server-side (not just the client callback) → a digital receipt 
+is generated automatically.
+16. Resident receives a “Payment Successful” notification; the payment appears in their 
+history.
+5.4 Asking the AI Assistant
+17. Resident opens AI Chat in-app, or sends a WhatsApp message to the society's number.
+18. Backend classifies intent: FAQ, complaint, document query, or booking.
+19. FAQ → the assistant retrieves relevant chunks from society documents and generates a 
+grounded answer, or tells the resident it doesn't know rather than guessing.
+20. Complaint → the assistant extracts a structured complaint, confirms with the resident, 
+and creates the ticket.
+21. The response is delivered in whichever channel the resident used — app or WhatsApp.
+5.5 Committee: Broadcasting a Notice
+22. From the dashboard, committee member selects “New Notice.”
+23. Optionally taps “Draft with AI,” types a rough idea, and receives a polished draft.
+24. Selects audience (all residents, a specific block, or specific flats) and channels (app, 
+WhatsApp, push).
+25. Sends immediately or schedules for later.
+26. Reviews a per-channel, per-resident delivery status dashboard (sent / delivered / read).
+5.6 Committee: Resolving a Complaint
+27. Opens the complaint inbox, filtered by status or urgency.
+28. Opens a ticket, assigns it to a vendor or staff member, and adds an internal note.
+Page 11 of 16
+Society OS — PRD
+Confidential Draft
+29. Updates the status, which automatically triggers a resident notification.
+30. Marks the ticket resolved; it remains open pending resident confirmation, then closes.
+Page 12 of 16
+Society OS — PRD
+Confidential Draft
+6. MVP Scope
+The MVP is the smallest version of Society OS that delivers the full core loop — complaint, 
+payment, communication, and AI assistant — for both residents and committees. It deliberately 
+includes payments at launch, per the product requirement that financial transparency cannot be 
+deferred to a later phase.
+6.1 In Scope for MVP
+Resident App
+•
+OTP login, flat linking, profile setup
+•
+Complaint filing and live status tracking
+•
+Notices feed (app + WhatsApp mirrored)
+•
+Dues view and one-tap payment (Razorpay)
+•
+AI assistant for FAQs and natural-language complaint filing
+•
+Event RSVP (lightweight, no paid booking yet)
+Committee Dashboard
+•
+Complaint inbox and assignment
+•
+Resident & flat management, including CSV import
+•
+Notice broadcast composer with AI drafting
+•
+Billing setup and auto-generated invoices
+•
+Collection dashboard with manual payment recording
+WhatsApp
+•
+Notices and payment reminders
+•
+AI assistant query handling
+•
+Two-way complaint filing via WhatsApp reply
+6.2 Explicitly Deferred to Phase 2 (Months 6–12)
+•
+Visitor and gate management (QR/OTP entry, delivery alerts, recurring staff passes)
+•
+Amenity booking with payment
+•
+Vendor/service marketplace and classifieds
+•
+Advanced analytics and sentiment trends
+•
+Staff shift scheduling
+•
+Expanded regional language support beyond Hindi/English
+6.3 Phase 3 (Year 2+)
+•
+Smart hardware / IoT integration
+Page 13 of 16
+Society OS — PRD
+Confidential Draft
+•
+Formal tenant verification and rental management
+•
+Community commerce at scale
+•
+Builder/developer partnership integrations
+7. Non-Goals — What We Are Deliberately NOT Building in V1
+Stating non-goals explicitly is as important as stating goals. These are conscious exclusions, not 
+oversights, and exist to protect the team from scope creep during the MVP build.
+•
+Physical hardware or IoT devices (e.g., smart locks, RFID gate systems) — V1 is 
+software-only.
+•
+Full accounting or GST-compliant invoicing software — the financial module covers 
+maintenance billing and collection, not general-ledger accounting.
+•
+Competing head-on with established visitor management products (MyGate) on 
+gate/security features — visitor management is Phase 2 and intentionally lightweight even 
+then.
+•
+A general-purpose community marketplace at launch — listings and service directories 
+are deferred.
+•
+Voice-based AI interaction — V1 is text-only, in-app and WhatsApp.
+•
+Society governance replacement — the product is a tool that supports the committee's 
+existing administrative authority, not a substitute for it. The committee retains final 
+decision-making power on all disputes, approvals, and financial matters.
+8. Success Metrics
+Adoption, not installation, is the central risk for this product — a society can have the app 
+installed on every resident's phone and still fail if people don't use it weekly. Metrics are built 
+around that risk.
+8.1 North Star Metric
+North Star
+Percentage of residents who are weekly active — not just installed.
+8.2 Secondary Product Metrics
+•
+Maintenance collection rate (%) — the clearest proxy for committee value delivered
+•
+Average complaint resolution time (hours), by category
+•
+Committee retention / month-over-month churn
+Page 14 of 16
+Society OS — PRD
+Confidential Draft
+•
+WhatsApp-to-app conversion rate — how many WhatsApp-only interactions later convert 
+into an app open, which signals the WhatsApp channel is successfully acting as a funnel 
+rather than a substitute
+8.3 Business Metrics
+•
+Monthly Recurring Revenue (MRR)
+•
+Number of paying societies
+•
+Expansion revenue from per-society upsells (Phase 2/3 modules)
+Page 15 of 16
+Society OS — PRD
+Confidential Draft
+9. Risks & Assumptions
+9.1 Key Assumptions
+•
+Internet connectivity is generally available, but the UI should degrade gracefully — this 
+matters especially for the future security guard flow.
+•
+Society committees retain final administrative authority; the app is a tool, not a 
+governance replacement.
+•
+The product must comply with India's Digital Personal Data Protection (DPDP) Act, 2023 
+for all resident personal data.
+•
+WhatsApp Business API requires Meta to pre-approve message templates — this creates 
+a lead-time dependency that must be planned for in the schedule, not discovered late.
+9.2 Key Risks
+Feature
+Description
+Priority
+Resident adoption
+Residents — especially tenants — may not adopt a new app 
+when WhatsApp already “works well enough.” This is the 
+single hardest problem for the product to solve.
+Risk
+WhatsApp API policy 
+changes
+Meta controls this layer entirely; policy or pricing changes are 
+outside our control.
+Risk
+Payment 
+reconciliation 
+disputes
+Cash vs. digital payments require a careful, auditable trail to 
+avoid disputes between residents and committees.
+Risk
+Regional language & 
+literacy gaps
+Non-premium societies may have residents less comfortable 
+with English or with smartphone navigation generally.
+Risk
+10. Appendix: Reference Materials
+The following supporting documents exist alongside this PRD and provide implementation-level 
+detail. They are referenced here for completeness but are not part of the PRD itself.
+•
+Technical Requirements Document (TRD) — architecture, stack, data model decisions
+•
+App Flow Map — detailed flow diagrams for Figma/Whimsical
+•
+UI/UX Brief — design principles, key screens, tone of voice, accessibility requirements
+•
+Backend Schema — conceptual data model
+•
+Implementation Plan — phased delivery timeline, Week 1 through pilot launch
+ 
+End of document.
+Page 16 of 16

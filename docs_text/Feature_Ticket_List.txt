@@ -1,0 +1,1392 @@
+Feature Ticket List
+Housing Society Management App — Engineering Backlog
+Total tickets: 112  |  Must-have: 55  |  Should-have: 36  |  Nice-to-have: 21
+Each ticket below is written as a self-contained prompt: feature name, what to build, acceptance criteria, dependencies, and priority. Paste any individual ticket directly into an AI coding tool (e.g., Claude Code) to begin implementation.
+Summary Table — All Tickets
+
+EPIC 1 — Onboarding & Identity
+RES-001 — Phone Number + OTP Login
+  MUST-HAVE  
+Description / Build Prompt
+Build the primary authentication flow for the resident mobile app using phone number entry and OTP verification. Implement using Supabase Auth or Firebase Auth (phone provider). Build the screens: phone number entry with country code (default +91), OTP input (6-digit), resend OTP with cooldown timer, and session token issuance on success. Store the session securely on-device (Keychain/Keystore via secure storage library, not plain AsyncStorage). On the backend, issue a signed JWT containing user_id and tenant context once OTP is verified, and create a `users` record if one does not already exist for that phone number.
+Acceptance Criteria
+User can enter a phone number and receive an OTP via SMS within 30 seconds in test environment
+OTP entry screen validates 6-digit codes and shows clear error states for expired/incorrect codes
+Resend OTP is rate-limited (e.g., max 3 requests per 10 minutes) and shows a visible cooldown timer
+On successful verification, a new `users` row is created if the phone number doesn't exist, with role left unset
+Session token persists across app restarts until explicit logout or token expiry
+Invalid/expired OTP shows a user-friendly error message, not a raw error code
+Dependencies: None — this is a foundational ticket and should be built first.
+
+RES-002 — Flat/Unit Linking (Society, Block, Flat Selection)
+  MUST-HAVE  
+Description / Build Prompt
+Build the flow that lets a resident find and link themselves to their society, block/tower, and flat number after login. Support two discovery methods: (1) search society by name/city, (2) scan a QR code (provided on a committee poster) that deep-links directly to a pre-filled society. After society selection, present a searchable list of blocks/towers, then flats within that block. If the flat already has a primary resident or has been pre-loaded by the committee, route the request into an approval queue visible on the committee dashboard. If the flat is unclaimed and the society has enabled auto-verification (e.g., matched against a pre-loaded resident list uploaded by committee), auto-approve immediately.
+Acceptance Criteria
+Resident can search for their society by name or city and select it from a results list
+Resident can scan a QR code that pre-fills the correct society without manual search
+Resident can select block/tower then flat number from data scoped to the selected society only
+If flat has an existing primary resident, a `flat_residents` request row is created with status=pending and appears in the committee's approval queue
+If society has pre-loaded resident data matching the entered phone/flat, the resident is auto-approved instantly
+Resident cannot proceed to the home screen until either auto-approved or committee-approved
+All flat/block data queries are scoped by `society_id` (tenant isolation enforced)
+Dependencies: RES-001 (Phone OTP Login); ADM-002 (Resident & Flat Management backend, for committee-side approval queue and pre-loaded resident lists).
+
+RES-003 — Owner vs Tenant Role Selection
+  MUST-HAVE  
+Description / Build Prompt
+Add a role selection step in onboarding where the resident declares whether they are an Owner or a Tenant for the flat they've linked to. This selection determines default permissions (e.g., owners may have NOC request rights tenants don't) and is stored on the `flat_residents` junction table as `relationship_type`.
+Acceptance Criteria
+Resident is prompted to select Owner or Tenant immediately after flat linking, before profile setup
+Selection is saved to `flat_residents.relationship_type`
+Role selection is visible and editable later from the resident's profile/settings screen, subject to committee re-approval if changed
+Committee dashboard resident directory correctly displays each resident's role
+Dependencies: RES-002 (Flat/Unit Linking).
+
+RES-004 — Multiple Family Members Under One Flat (Sub-Profiles)
+  SHOULD-HAVE  
+Description / Build Prompt
+Allow a primary resident to add sub-profiles for family members living in the same flat. Each sub-profile has its own name and optional photo but does not require a separate phone/OTP login unless that family member wants independent app access. Implement this via additional rows in `flat_residents` linked to the same `flat_id`, with `relationship_type = family_member`.
+Acceptance Criteria
+Primary resident can add a family member with name, relationship (e.g., spouse, child, parent), and optional photo
+Family members without their own login appear in the flat's resident list but cannot independently log in
+Family members can optionally be upgraded to full accounts via phone OTP, linked to the same flat
+Removing a family member soft-deletes the `flat_residents` row (does not hard-delete for audit purposes)
+Dependencies: RES-002 (Flat/Unit Linking), RES-003 (Owner/Tenant Role Selection).
+
+RES-005 — Profile Setup (Photo, Name, Emergency Contact, Vehicle Details)
+  MUST-HAVE  
+Description / Build Prompt
+Build the profile completion screen shown after flat approval. Capture: profile photo (camera or gallery upload), full name, emergency contact name + phone, and vehicle details (registration number, type — car/two-wheeler, optional photo of vehicle). Store profile photo and vehicle photo in object storage (Supabase Storage or S3) and persist metadata to the `users` table plus a `vehicles` table.
+Acceptance Criteria
+Resident can upload or capture a profile photo, with client-side compression before upload
+Name and emergency contact are required fields; vehicle details are optional and repeatable (resident can add more than one vehicle)
+Profile data is saved and immediately visible on the resident's own Profile screen
+Committee resident directory reflects updated profile photo and emergency contact
+Uploaded images are stored in object storage with a retrievable URL saved to the database, not stored as blobs in Postgres
+Dependencies: RES-002 (Flat/Unit Linking).
+
+RES-006 — Move-Out / Move-In Flow
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a flow for tenant offboarding and owner handover. A resident (or committee admin) can initiate a move-out, which sets `move_out_date` on the relevant `flat_residents` row and triggers an approval/acknowledgment step from the committee. A new resident can then move in, creating a fresh `flat_residents` row with `move_in_date`, while historical records are preserved (not deleted) for audit/history purposes.
+Acceptance Criteria
+Resident or committee admin can initiate move-out, specifying an effective date
+Move-out sets `move_out_date` and changes the resident's access to read-only (or revokes flat-linked actions) once the date passes
+New move-in flow reuses the flat linking flow (RES-002) and creates a new `flat_residents` record without deleting historical ones
+Committee dashboard shows move-in/move-out history per flat
+Outstanding dues at time of move-out are flagged and visible to the committee before move-out is finalized
+Dependencies: RES-002 (Flat/Unit Linking), ADM-002 (Resident & Flat Management), PAY-001 (Maintenance Dues, for outstanding dues check).
+
+EPIC 2 — Complaints / Maintenance Requests
+RES-010 — Submit Complaint (Category Selection)
+  MUST-HAVE  
+Description / Build Prompt
+Build the complaint submission form for residents. Fields: category (dropdown: plumbing, electrical, lift, security, housekeeping, parking, other), free-text description, and optional photo/video attachment. On submit, create a `complaints` row scoped to the resident's `flat_id` and `society_id` with status `submitted`. Show a confirmation screen with a generated ticket ID immediately after submission.
+Acceptance Criteria
+Resident can select a category from a fixed list and enter a free-text description (min length validation, e.g., 10 characters)
+Complaint is created with status=submitted, linked to the correct flat_id, society_id, and raised_by_user_id
+A human-readable ticket ID (e.g., SOC-2026-00123) is generated and shown on a confirmation screen
+Complaint immediately appears in the committee's complaint inbox (ADM-001) in real time or near-real time
+Form prevents submission with an empty category or empty description
+Dependencies: RES-001 (Login), RES-002 (Flat Linking).
+
+RES-011 — Photo/Video Attachment to Complaint
+  MUST-HAVE  
+Description / Build Prompt
+Extend the complaint submission form to support attaching one or more photos and/or a short video clip. Upload media to object storage (Supabase Storage/S3) and store resulting URLs in the `complaints.photo_urls` array field. Compress images client-side before upload; cap video length/size (e.g., 30 seconds, 25MB) with clear user-facing messaging on limits.
+Acceptance Criteria
+Resident can attach up to N photos (e.g., 5) and/or one short video per complaint
+Media uploads show a progress indicator and handle upload failure gracefully with retry
+Uploaded media URLs are stored in `complaints.photo_urls` and are viewable by both resident and committee on the complaint detail screen
+Oversized or invalid file types are rejected with a clear error message before upload begins
+Dependencies: RES-010 (Submit Complaint).
+
+RES-012 — AI Auto-Categorization and Urgency Tagging
+  SHOULD-HAVE  
+Description / Build Prompt
+Integrate an LLM call (Claude API) into the complaint submission pipeline that analyzes the free-text description (and category, if provided) to assign or confirm a category and an urgency level (low/medium/high/critical). Run this as a backend step triggered on complaint creation; update `complaints.urgency` and optionally suggest a category correction if the resident's manual selection appears mismatched with the description.
+Acceptance Criteria
+On complaint creation, a backend job calls the LLM with the complaint description and receives a structured urgency tag
+`complaints.urgency` is populated automatically without resident input
+If the AI-suggested category differs significantly from the resident's selection, the committee dashboard flags this as a suggested correction (does not silently overwrite resident's choice)
+AI categorization failures (timeout, API error) do not block complaint submission — complaint is still created with a default/fallback urgency and category as submitted
+Urgency tagging is logged for audit (model used, input, output) in `ai_conversation_log` or a similar table
+Dependencies: RES-010 (Submit Complaint); requires Claude API integration set up (see AI-001).
+
+RES-013 — Live Status Tracking (Submitted → Assigned → In Progress → Resolved → Closed)
+  MUST-HAVE  
+Description / Build Prompt
+Build the resident-facing complaint detail and list screens that show live status of each complaint through its lifecycle: Submitted, Assigned, In Progress, Resolved, Closed. Status changes originate from the committee dashboard (ADM-001) and should propagate to the resident app via push notification and in-app refresh (websocket, polling, or push-triggered refetch).
+Acceptance Criteria
+Resident's 'My Complaints' screen lists all their complaints with current status clearly visible (color-coded or icon-coded)
+Tapping a complaint shows full detail: category, description, photos, current status, assigned vendor/staff (if any), and timestamp history of status changes
+Status changes made on the committee dashboard reflect in the resident app within a reasonable delay (target: under 60 seconds via push-triggered refresh, or real-time via websocket)
+Each status transition is timestamped and stored (e.g., in a status history sub-table or audit log) for display and SLA calculation
+Dependencies: RES-010 (Submit Complaint), ADM-001 (Committee Complaint Management).
+
+RES-014 — Assigned Vendor/Staff Name + ETA Visible to Resident
+  SHOULD-HAVE  
+Description / Build Prompt
+Once a committee admin assigns a complaint to a vendor or staff member (ADM-001), surface that vendor/staff's name and an optional ETA on the resident's complaint detail screen.
+Acceptance Criteria
+When a complaint has an `assigned_to` value, the resident's complaint detail screen shows the assigned vendor/staff's name and category (e.g., 'Plumber: Ramesh Electricals')
+If an ETA is set by the committee admin, it is displayed to the resident on the same screen
+If no vendor/staff is yet assigned, the screen shows a neutral 'Awaiting assignment' state instead of a blank field
+Dependencies: RES-013 (Live Status Tracking), ADM-001 (Committee Complaint Management — assignment feature).
+
+RES-015 — Resident Confirmation of Resolution (Close-the-Loop Rating)
+  MUST-HAVE  
+Description / Build Prompt
+When a committee admin marks a complaint as Resolved, prompt the resident to confirm resolution and optionally leave a 1-5 star rating plus comment. If the resident does not respond within a configurable window (e.g., 48 hours), auto-close the complaint without a rating.
+Acceptance Criteria
+Resident receives a push/WhatsApp notification when their complaint is marked Resolved, prompting confirmation
+Resident can tap 'Confirm Resolved' with an optional star rating (1-5) and free-text comment, which sets status to Closed and stores the rating in `complaints.resident_rating`
+Resident can alternatively tap 'Not Resolved' which reopens the complaint and notifies the committee
+If no resident action occurs within the configured auto-close window, a backend job sets status to Closed automatically and logs that this was an auto-close (no rating)
+Resolution timestamp is stored as `complaints.resolved_at` separately from the closure timestamp
+Dependencies: RES-013 (Live Status Tracking), ADM-001 (Committee Complaint Management).
+
+RES-016 — Complaint History Log
+  MUST-HAVE  
+Description / Build Prompt
+Build a screen listing all of a resident's past complaints (across all statuses, including Closed), sortable/filterable by category and date range, reusing the same list component as RES-013 but including closed/historical items.
+Acceptance Criteria
+Resident can view a full historical list of all complaints they've raised, regardless of current status
+List supports filtering by category and date range
+Each list item links to the full complaint detail view including resolution timestamp and any rating given
+List performance remains acceptable (paginated or virtualized) for residents with a large complaint history
+Dependencies: RES-010 (Submit Complaint), RES-013 (Live Status Tracking).
+
+RES-017 — Escalation Path on SLA Breach
+  SHOULD-HAVE  
+Description / Build Prompt
+Implement an automated backend job that checks complaints against their `sla_due_at` timestamp. If a complaint remains unresolved past its SLA, automatically notify the committee (via push + in-app dashboard flag) and optionally escalate visibility (e.g., move to top of inbox, flag in red). SLA durations should be configurable per category/urgency by the committee in billing/settings config.
+Acceptance Criteria
+Each complaint has an `sla_due_at` calculated at creation time based on category/urgency and a configurable SLA ruleset
+A scheduled background job (e.g., BullMQ cron) checks for complaints past SLA and not yet Resolved/Closed
+Breached complaints trigger a push notification to relevant committee members and are visually flagged (e.g., red badge) on the dashboard inbox
+SLA breach events are logged (for the complaint analytics feature, ADM-006) so resolution-time trends can be reported on
+Re-checking is idempotent — a complaint already flagged as breached is not re-notified repeatedly within the same breach window (e.g., notify once, then daily reminder)
+Dependencies: RES-010 (Submit Complaint), ADM-001 (Committee Complaint Management), background job infra (BullMQ/Redis) set up.
+
+EPIC 3 — Payments
+PAY-001 — View Maintenance Dues (Current + Pending + Overdue)
+  MUST-HAVE  
+Description / Build Prompt
+Build the resident Dues screen showing current month's maintenance amount, any pending amounts from prior periods, and overdue amounts with applicable late fees. Pull data from the `invoices` table scoped to the resident's `flat_id`, joined with `payments` to compute paid/outstanding balances.
+Acceptance Criteria
+Resident's Dues screen clearly separates Current Due, Pending (not yet due), and Overdue amounts with distinct visual treatment for Overdue
+Late fees already applied (per `invoices.late_fee_applied`) are shown as a separate line item, not silently folded into the base amount
+Dues data correctly reflects partial payments if any have been made against an invoice
+Screen loads correctly for residents with zero dues (shows a clear 'all caught up' state rather than an empty/broken screen)
+Dependencies: ADM-008 (Billing Setup) and ADM-009 (Auto-generate Invoices) must exist to produce invoice data; RES-002 (Flat Linking).
+
+PAY-002 — One-Tap Payment via Razorpay (UPI, Cards, Netbanking)
+  MUST-HAVE  
+Description / Build Prompt
+Integrate Razorpay Checkout into the resident app so a resident can pay an outstanding invoice in one flow: tap 'Pay Now' → Razorpay checkout sheet opens with UPI/card/netbanking options → on success, create a `payments` record. Critically, do NOT rely solely on the client-side success callback — implement a Razorpay webhook handler as the source of truth for marking payment complete (see PAY-010).
+Acceptance Criteria
+Tapping 'Pay Now' on an invoice opens the Razorpay checkout flow pre-filled with the correct amount
+Resident can complete payment via UPI, card, or netbanking inside the Razorpay flow
+On client-side success, the UI optimistically shows a 'Processing' state but the invoice is only marked Paid once the backend webhook (PAY-010) confirms the payment
+Failed/cancelled payments return the resident to the Dues screen with a clear retry option and no false 'success' messaging
+Idempotency keys are used so a resident retrying a payment can't be double-charged for the same invoice
+Dependencies: PAY-001 (View Dues), PAY-010 (Razorpay Webhook Handling), Razorpay business account KYC/activation completed.
+
+PAY-003 — Auto-Generated Digital Receipts
+  MUST-HAVE  
+Description / Build Prompt
+On confirmed payment (post-webhook), automatically generate a digital receipt (PDF) containing society name, flat number, amount paid, payment method, transaction ID, and date. Store the receipt and make it accessible from the resident's payment history.
+Acceptance Criteria
+A receipt is generated automatically within a few seconds of webhook-confirmed payment, with no manual action required
+Receipt PDF includes society name/address, resident name, flat number, billing period, amount, payment method, Razorpay transaction ID, and payment date
+Receipt is downloadable from the resident app's payment history screen
+Receipt generation failure does not block or roll back the underlying payment record — it is retried separately by a background job if it fails
+Dependencies: PAY-002 (One-Tap Payment), PAY-010 (Webhook Handling).
+
+PAY-004 — Payment History Ledger
+  MUST-HAVE  
+Description / Build Prompt
+Build a resident-facing screen listing all past payments (digital and any manually-recorded entries visible to them) in reverse chronological order, each linking to its receipt and source invoice.
+Acceptance Criteria
+Resident can view a complete list of past payments with date, amount, method, and status
+Each entry links to its downloadable receipt (PAY-003) and to the original invoice it paid
+List includes manually-recorded payments (e.g., cash/cheque entered by committee) alongside digital ones, clearly labeled by method
+List is paginated or virtualized for residents with long payment histories
+Dependencies: PAY-002 (One-Tap Payment), PAY-003 (Digital Receipts), ADM-011 (Manual Payment Recording).
+
+PAY-005 — Recurring Auto-Pay Setup
+  NICE-TO-HAVE  
+Description / Build Prompt
+Allow a resident to opt into automatic monthly payment of maintenance dues via Razorpay's subscription/auto-debit (e-mandate/NACH-equivalent UPI Autopay) APIs, so dues are paid automatically on the due date without manual action each month.
+Acceptance Criteria
+Resident can opt into auto-pay from the Dues screen, completing a one-time mandate setup via Razorpay's recurring payment flow
+On each billing cycle, the system attempts auto-debit on or before the due date and creates a `payments` record on success via webhook confirmation
+Resident is notified (push/WhatsApp) before each auto-debit attempt and after success/failure
+Resident can cancel auto-pay at any time from settings, with the cancellation taking effect before the next billing cycle
+Failed auto-debit falls back gracefully to a manual 'Pay Now' prompt rather than failing silently
+Dependencies: PAY-002 (One-Tap Payment), PAY-010 (Webhook Handling).
+
+PAY-006 — Late Fee Calculation Display
+  SHOULD-HAVE  
+Description / Build Prompt
+Surface late fee calculations transparently to the resident wherever dues are shown. Late fee rules are configured by the committee (ADM-008) as a JSON rule (e.g., flat fee after N days, or percentage-based). The resident-facing display must show how the late fee was calculated, not just the final number.
+Acceptance Criteria
+When an invoice is overdue, the Dues screen shows the late fee amount as a distinct line item
+Resident can tap/expand to see a brief explanation of how the late fee was calculated (e.g., '2% of due amount after 15 days overdue')
+Late fee amounts update correctly if the resident pays before vs. after the late fee threshold date
+Late fee logic matches exactly what the committee configured in `billing_config.late_fee_rule`
+Dependencies: PAY-001 (View Dues), ADM-008 (Billing Setup — late fee rule configuration).
+
+PAY-007 — Ad-Hoc Payments (Special Collections, Event Fees, Fines)
+  SHOULD-HAVE  
+Description / Build Prompt
+Extend the payment system to support one-off charges outside the regular monthly maintenance cycle — e.g., a special collection for a repair fund, an event fee, or a fine. These should be creatable by the committee as standalone invoice-like records (not tied to the recurring billing cycle) and payable through the same Razorpay flow.
+Acceptance Criteria
+Committee can create an ad-hoc charge targeted at one flat, multiple flats, or all flats, with a custom description and amount
+Ad-hoc charges appear on the resident's Dues screen distinctly labeled (e.g., 'Special Collection: Lift Repair Fund') separate from regular maintenance
+Resident can pay ad-hoc charges through the same one-tap Razorpay flow used for maintenance (PAY-002)
+Ad-hoc charges generate the same receipt and payment history entries as regular dues
+Dependencies: PAY-002 (One-Tap Payment), ADM-007 (Financial Management dashboard).
+
+PAY-008 — Downloadable Invoice (PDF)
+  MUST-HAVE  
+Description / Build Prompt
+Generate a downloadable PDF invoice (distinct from a payment receipt) for each billing period, showing the amount due, breakdown if applicable (base maintenance + any add-ons), due date, and society billing details — viewable even before payment is made.
+Acceptance Criteria
+Each generated invoice has a corresponding downloadable PDF accessible from the Dues screen, available as soon as the invoice exists (not just after payment)
+PDF includes society details, flat number, billing period, itemized amount breakdown, due date, and late fee terms
+Invoice PDF generation does not block invoice creation — if PDF rendering fails, the invoice record still exists and PDF generation is retried by a background job
+PDF is correctly regenerated/updated if a late fee is later applied to a previously-generated invoice
+Dependencies: ADM-009 (Auto-generate Monthly Invoices).
+
+PAY-009 — Razorpay Business KYC/Activation Setup
+  MUST-HAVE  
+Description / Build Prompt
+Complete the operational (non-code) setup required to activate a live Razorpay business account: KYC documentation, bank account linking, and test-mode-to-live-mode transition. Document this as a Phase 0 dependency since it can take several business days and blocks all payment features.
+Acceptance Criteria
+Razorpay test account is created and integrated against in Phase 0/1 development
+Live Razorpay account KYC is submitted no later than the start of Phase 3 (Payments Module) to avoid blocking pilot launch
+Bank settlement account is linked and verified
+A documented runbook exists for switching API keys from test mode to live mode without a code deployment (e.g., via environment variable/config, not hardcoded keys)
+Dependencies: None (operational/business task) — should be started in Phase 0, in parallel with engineering work.
+
+PAY-010 — Razorpay Webhook Handling (Source of Truth for Payment Confirmation)
+  MUST-HAVE  
+Description / Build Prompt
+Build a dedicated webhook endpoint that receives Razorpay payment events (payment.captured, payment.failed, etc.), verifies the webhook signature, and updates the `payments`/`invoices` records accordingly. This webhook — not the client-side success callback — is the authoritative source for marking a payment as successful.
+Acceptance Criteria
+Webhook endpoint verifies Razorpay's signature on every incoming request and rejects unsigned/invalid requests
+On `payment.captured`, the corresponding `payments` row is created/updated to status=success and the linked `invoices` row is marked Paid
+On `payment.failed`, the payment attempt is logged as failed without marking the invoice paid
+Webhook processing is idempotent — receiving the same event twice does not create duplicate payment records or double-update invoice status
+Webhook failures/retries are logged and alertable (e.g., via Sentry) since this is a financially critical path
+Dependencies: PAY-009 (Razorpay account setup); core `invoices`/`payments` schema in place.
+
+PAY-011 — Manual Payment Recording with Audit Log (Committee-side)
+  MUST-HAVE  
+Description / Build Prompt
+Build the committee dashboard feature for recording offline payments (cash/cheque). Every manual entry must capture who recorded it, when, and ideally a proof attachment (e.g., photo of the cheque or a bank deposit slip), written to the `audit_log` table.
+Acceptance Criteria
+Committee admin can manually mark an invoice as paid, selecting payment method (cash/cheque) and entering amount and date
+Manual entry requires the recording admin's identity (`recorded_by`) and optionally a proof image upload (`proof_url`)
+An `audit_log` entry is created automatically recording the action, actor, target invoice, and timestamp
+Manually recorded payments appear identically to digital payments in the resident's payment history, clearly labeled by method
+Manual payment entries cannot be edited after creation without creating a new audit log entry documenting the correction (no silent edits)
+Dependencies: ADM-007 (Financial Management Dashboard), audit_log schema in place.
+
+EPIC 4 — Notices & Announcements (Resident-facing)
+RES-020 — Society-Wide Notices Feed
+  MUST-HAVE  
+Description / Build Prompt
+Build the resident-facing notices feed showing all notices targeted at 'all' residents or specifically at the resident's block/flat, sorted by most recent. Each notice shows title, category badge, a preview of content, and read/unread state.
+Acceptance Criteria
+Feed shows notices where `audience_type = all`, or where the resident's block/flat matches `audience_filter`
+Notices the resident hasn't opened are visually distinguished from read ones
+Tapping a notice opens full detail and marks it as read
+Feed updates when a new notice is broadcast, via push notification deep-link or pull-to-refresh
+Dependencies: ADM-012 (Compose and Broadcast Notices).
+
+RES-021 — Read/Unread Tracking
+  MUST-HAVE  
+Description / Build Prompt
+Implement per-resident read tracking for notices, recorded in the `notice_delivery_log` table with channel=app and status transitioning to 'read' when the resident opens the notice detail screen.
+Acceptance Criteria
+Opening a notice's detail screen creates/updates a `notice_delivery_log` row with status=read and a timestamp for that user+notice+channel combination
+Unread count badge (e.g., on a bottom nav icon) accurately reflects the number of unread notices for that resident
+Read status is per-user, not global — one resident reading a notice does not mark it read for others
+Dependencies: RES-020 (Society-Wide Notices Feed).
+
+RES-022 — Push Notification on New Notice
+  MUST-HAVE  
+Description / Build Prompt
+Integrate Firebase Cloud Messaging (FCM) so that when a committee admin broadcasts a notice, eligible residents (per audience targeting) receive a push notification that deep-links into the notice detail screen.
+Acceptance Criteria
+When a notice with channel `push` is sent, all targeted residents with a registered device token receive a push notification within a short delay (target: under 60 seconds)
+Tapping the push notification opens the app directly to that notice's detail screen
+Residents who have disabled push notifications for the 'notices' category (per RES-026) do not receive the push, but the notice still appears in their in-app feed
+Push delivery attempts are logged per-user in `notice_delivery_log` with channel=push
+Dependencies: RES-020 (Notices Feed), FCM project setup, ADM-012 (Compose and Broadcast).
+
+RES-023 — WhatsApp Delivery of Notices (Mirrored)
+  MUST-HAVE  
+Description / Build Prompt
+When a committee admin selects WhatsApp as a delivery channel for a notice, send the notice content to each targeted resident's WhatsApp number using a pre-approved Meta template message, mirroring the in-app notice content.
+Acceptance Criteria
+Notices sent with channel `whatsapp` trigger an outbound WhatsApp template message to each targeted resident's registered phone number
+Message content mirrors the notice title and a reasonable excerpt of the body, within Meta's template constraints
+Delivery/read status callbacks from Meta (sent/delivered/read) update the corresponding `notice_delivery_log` row for channel=whatsapp
+Residents who have opted out of WhatsApp notifications (compliance requirement) do not receive this message
+If the relevant template is not yet Meta-approved, the system fails gracefully (queues or skips with a logged warning) rather than crashing the broadcast
+Dependencies: WA-001 (WhatsApp Business API Setup), WA-002 (Template Approval Workflow), ADM-012 (Compose and Broadcast).
+
+RES-024 — Notice Categories (Urgent, General, Event, Maintenance)
+  MUST-HAVE  
+Description / Build Prompt
+Support categorization of notices into Urgent, General, Event, and Maintenance, with distinct visual treatment (e.g., color-coded badges) in both the resident feed and committee composer. Allow filtering the resident feed by category.
+Acceptance Criteria
+Committee composer requires selecting one of the four categories when creating a notice
+Resident feed displays a color/badge per category and supports filtering the feed by category
+Urgent notices are visually prioritized (e.g., pinned to top of feed) regardless of send time
+Dependencies: RES-020 (Notices Feed), ADM-012 (Compose and Broadcast).
+
+RES-025 — Acknowledgment Requirement for Critical Notices
+  SHOULD-HAVE  
+Description / Build Prompt
+Allow committee admins to mark a notice as requiring acknowledgment (e.g., 'I have read this' tap-to-confirm). Track acknowledgment status per resident and surface an acknowledgment-rate view to the committee.
+Acceptance Criteria
+Notices flagged as requiring acknowledgment show a mandatory 'I have read this' confirm button on the resident's notice detail screen that the resident must tap
+Acknowledgment status is stored per resident (e.g., as a status value in `notice_delivery_log` or a dedicated acknowledgment table) and timestamped
+Committee dashboard shows an acknowledgment completion rate (e.g., '42/60 residents acknowledged') for any notice flagged as critical
+Residents who haven't acknowledged a critical notice continue to see a persistent reminder (e.g., banner) until they do
+Dependencies: RES-020 (Notices Feed), ADM-012 (Compose and Broadcast).
+
+RES-026 — Notification Preferences/Settings per Category
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a settings screen letting residents toggle push notification preferences per notice category (Urgent, General, Event, Maintenance) and per channel (push, WhatsApp) where compliance allows (note: critical/security alerts via SMS cannot be opted out of).
+Acceptance Criteria
+Resident can independently toggle push notifications on/off for each non-critical notice category
+Resident can opt out of WhatsApp notifications generally, consistent with the WhatsApp opt-in/opt-out compliance requirement (WA-008)
+Critical/security SMS fallback alerts cannot be disabled and the UI communicates this clearly rather than offering a toggle that does nothing
+Preference changes take effect immediately for all subsequent notices, without requiring app restart
+Dependencies: RES-020 (Notices Feed), WA-008 (Opt-in/Opt-out Management).
+
+EPIC 5 — Events & Amenity Booking
+RES-030 — Society Event Calendar
+  MUST-HAVE  
+Description / Build Prompt
+Build a resident-facing calendar/list view of upcoming society events (from the `events` table), showing title, description, date/time, and location, with the ability to tap into an event for more detail and RSVP.
+Acceptance Criteria
+Resident can view upcoming events in both a list and calendar view, scoped to their society
+Past events are accessible via a separate 'past events' filter rather than cluttering the upcoming view
+Tapping an event opens a detail screen with full description and RSVP action
+Dependencies: ADM-015 (Create/Manage Events).
+
+RES-031 — RSVP to Events
+  MUST-HAVE  
+Description / Build Prompt
+Allow residents to RSVP (Going/Not Going) to an event, storing the response in `event_rsvps`. Show an updated attendee count and allow the resident to change their RSVP up until the event start time.
+Acceptance Criteria
+Resident can mark Going or Not Going on any upcoming event, with the response saved immediately
+Resident can change their RSVP at any time before the event starts
+Event detail screen shows a live (or near-live) attendee count to the resident and to the committee dashboard
+RSVP action is disabled or hidden once the event's start_time has passed
+Dependencies: RES-030 (Event Calendar).
+
+RES-032 — Clubhouse/Amenity Booking (Hall, Gym Slot, Pool Slot, etc.)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a booking flow for bookable amenities configured by the committee (`amenities` table), letting residents view available time slots and reserve one. Must integrate with conflict prevention (RES-033) and payment if the amenity has a fee (RES-034).
+Acceptance Criteria
+Resident can browse available amenities for their society and view available time slots for a selected date
+Resident can select an open slot and confirm a booking, creating an `amenity_bookings` row scoped to their flat_id
+Booking confirmation screen clearly shows amenity, date, time slot, and any fee due
+Already-booked slots are visually disabled/unselectable in the slot picker
+Dependencies: ADM-016 (Configure Bookable Amenities), RES-033 (Booking Conflict Prevention).
+
+RES-033 — Booking Conflict Prevention
+  SHOULD-HAVE  
+Description / Build Prompt
+Implement backend logic (e.g., a unique constraint or transactional check) ensuring two residents cannot book the same amenity slot simultaneously, even under concurrent requests.
+Acceptance Criteria
+Concurrent booking attempts for the same amenity + slot_start + slot_end are handled such that only one succeeds; the other receives a clear 'slot no longer available' error
+Database-level constraint or transaction/locking mechanism prevents race conditions (not just a client-side check)
+A failed booking attempt due to conflict does not create a partial/orphaned `amenity_bookings` row
+Dependencies: RES-032 (Amenity Booking).
+
+RES-034 — Booking Payment (For Amenities With a Fee)
+  SHOULD-HAVE  
+Description / Build Prompt
+Extend the amenity booking flow to charge a fee (if `amenities.fee` > 0) via the same Razorpay integration used for maintenance payments. The booking should only be confirmed once payment is captured (webhook-confirmed), reusing PAY-010 infrastructure.
+Acceptance Criteria
+If an amenity has a non-zero fee, the booking flow routes through Razorpay checkout before the booking is finalized
+Booking status remains 'pending payment' until the webhook confirms payment success, at which point status becomes 'confirmed'
+If payment fails or is abandoned, the slot is released back to availability after a reasonable timeout (e.g., 10 minutes) rather than being held indefinitely
+`amenity_bookings.payment_id` correctly links to the corresponding `payments` record
+Dependencies: RES-032 (Amenity Booking), PAY-002 (One-Tap Payment), PAY-010 (Webhook Handling).
+
+RES-035 — Cancel/Reschedule Booking
+  SHOULD-HAVE  
+Description / Build Prompt
+Allow residents to cancel or reschedule an existing amenity booking, subject to a configurable cancellation window (e.g., cannot cancel within 2 hours of slot start). Handle refunds for paid bookings if cancellation occurs within policy.
+Acceptance Criteria
+Resident can cancel an upcoming booking from their booking history, with the slot released back to availability
+Resident can reschedule to a different available slot without needing to cancel and rebook from scratch (where feasible)
+Cancellations within a configurable no-cancellation window are blocked with a clear explanatory message
+If the booking had an associated payment and cancellation policy allows a refund, a Razorpay refund is initiated and tracked
+Dependencies: RES-032 (Amenity Booking), RES-034 (Booking Payment, for refund logic).
+
+EPIC 6 — AI Assistant (Core Differentiator)
+AI-001 — Claude API Integration & Backend Service Setup
+  MUST-HAVE  
+Description / Build Prompt
+Set up the backend AI service layer that wraps calls to the Claude API (Anthropic), used across complaint auto-categorization, conversational chat, RAG document Q&A, and notice drafting. Implement as a dedicated internal service/module with retry logic, timeout handling, and centralized prompt/response logging to `ai_conversation_log`.
+Acceptance Criteria
+A backend service exposes an internal interface for making LLM completions, used by all AI-dependent features rather than each feature calling the API directly
+API keys are stored securely (env vars/secrets manager), never hardcoded or exposed to the client
+All requests/responses are logged to `ai_conversation_log` with user_id, channel, input, intent_detected (if applicable), and response, for audit and debugging
+Service implements timeout and retry handling so a slow/failed LLM call degrades gracefully rather than hanging requests
+Rate limiting/cost controls are in place to prevent runaway usage from a single tenant
+Dependencies: None — foundational for all AI features below.
+
+RES-040 — Conversational Chat Interface (Text Input)
+  MUST-HAVE  
+Description / Build Prompt
+Build the in-app AI chat screen where residents can type natural language questions or requests. Messages are sent to the backend, routed through intent classification (RES-042), and a response is streamed/displayed back in a chat-style UI.
+Acceptance Criteria
+Resident can access an AI chat screen from the home screen, with a persistent input box and scrollable message history for the current session
+Sent messages and AI responses render in a standard chat bubble UI, distinguishing user vs. AI messages
+Chat history for the session persists if the resident navigates away and returns (at minimum within the same app session)
+Loading/typing indicator is shown while awaiting the AI response
+Errors (timeout, API failure) show a friendly fallback message rather than a raw error
+Dependencies: AI-001 (Claude API Integration).
+
+RES-041 — Answers FAQs (Maintenance Due, Gym Timing, Next Event, Complaint Status)
+  MUST-HAVE  
+Description / Build Prompt
+Implement the FAQ-answering branch of the AI assistant: for common factual questions about the resident's own account (dues, complaint status) or society info (gym timing, next event), retrieve the relevant structured data from the database and have the LLM generate a natural-language answer grounded in that data.
+Acceptance Criteria
+Questions like 'what's my maintenance due' or 'when is the next event' return an answer grounded in the resident's actual data (their invoices, society's events table) — not a hallucinated generic answer
+Complaint status questions ('what's the status of my complaint') correctly retrieve and reference the resident's own open complaints, not other residents'
+If the requested data doesn't exist (e.g., no upcoming events), the AI responds accurately reflecting that absence rather than inventing one
+All data retrieval is scoped to the requesting resident's own flat/society — no cross-tenant or cross-resident data leakage
+Dependencies: RES-040 (Chat Interface), AI-001, RES-042 (Intent Classification).
+
+RES-042 — Natural Language Complaint Filing (Intent Extraction → Structured Complaint)
+  MUST-HAVE  
+Description / Build Prompt
+Implement the intent classification and structured-extraction pipeline: when a resident's chat message reads as a complaint (e.g., 'my tap is leaking'), the AI extracts category, description, and urgency, presents a confirmation summary to the resident, and on confirmation creates a `complaints` row identical in structure to one created via the manual form (RES-010).
+Acceptance Criteria
+Backend correctly classifies an incoming chat message into one of: FAQ, Complaint, Document Query, Booking (or 'unclear', prompting clarification)
+For complaint-intent messages, the AI extracts a best-guess category and structured description and shows the resident a confirmation card before creating the ticket — it does not silently auto-submit
+On resident confirmation, a `complaints` row is created identical in shape/behavior to RES-010, including appearing in the committee inbox and supporting full status tracking
+Resident can edit the AI's extracted category/description before confirming
+Ambiguous or low-confidence intent classification prompts a clarifying question rather than guessing
+Dependencies: RES-040 (Chat Interface), AI-001, RES-010 (Submit Complaint, for the underlying complaint creation logic).
+
+RES-043 — Society Document Q&A (RAG over Bye-Laws, Notices, MOM)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build the retrieval-augmented generation pipeline for answering questions grounded in uploaded society documents (bye-laws, minutes of meeting, notice archive). Requires: document ingestion + chunking + embedding pipeline (DOC-003), pgvector-based similarity search, and a strict no-hallucination fallback when no relevant context is found.
+Acceptance Criteria
+Resident can ask a question like 'what's the visitor parking rule' and receive an answer grounded in retrieved chunks from the uploaded bye-laws document
+Retrieval uses pgvector similarity search against `document_embeddings`, scoped to the resident's own society only
+If no sufficiently relevant chunk is found above a similarity threshold, the AI responds with an explicit 'I don't know, please contact your committee' fallback rather than fabricating an answer
+Responses cite or reference which document the answer was drawn from (e.g., 'Per the bye-laws document uploaded on [date]...')
+pgvector extension is confirmed enabled on the production Postgres instance before this feature ships
+Dependencies: DOC-003 (Document Ingestion + Embedding Pipeline), AI-001, RES-040 (Chat Interface).
+
+RES-044 — Multilingual Support (Hindi, English, Regional Language Toggle)
+  SHOULD-HAVE  
+Description / Build Prompt
+Add a language preference setting (`users.language_preference`) and ensure the AI assistant responds in the resident's selected language regardless of the language the question was asked in, alongside full UI string localization for at least Hindi and English at launch.
+Acceptance Criteria
+Resident can set a language preference (Hindi, English, plus one regional language chosen for the pilot city) from settings
+AI assistant responses are generated in the resident's selected language, via prompt instruction to the LLM or post-translation step
+All static UI strings (buttons, labels, error messages) are localized for at minimum Hindi and English — no hardcoded English strings in core flows
+Resident can ask a question in one language and receive a correctly-translated/native response in their preferred language (cross-lingual handling), not a broken or literal mistranslation
+Dependencies: RES-040 (Chat Interface), AI-001.
+
+RES-045 — Voice Input (Phase 2)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Add voice-to-text input to the AI chat interface so residents (particularly lower-literacy users) can speak their question/complaint instead of typing. Use on-device or cloud speech-to-text, feeding the transcribed text into the existing chat/intent pipeline.
+Acceptance Criteria
+Resident can tap a microphone icon, speak a question or complaint, and see it transcribed into the chat input before sending
+Transcription supports at minimum Hindi and English speech
+Resident can review/edit the transcribed text before it's sent, to correct any transcription errors
+Feature degrades gracefully (hidden or disabled with explanation) on devices/browsers without microphone permission granted
+Dependencies: RES-040 (Chat Interface). Explicitly scoped as Phase 2 — should not block MVP launch.
+
+WA-005 — WhatsApp-Based AI Assistant (Same Brain, via WhatsApp Number)
+  MUST-HAVE  
+Description / Build Prompt
+Expose the same AI assistant backend (intent classification, FAQ answering, complaint filing, document Q&A) via the society's WhatsApp number, so residents can interact without opening the app. Requires the WhatsApp inbound webhook (WA-003) to route messages into the same AI pipeline used by RES-040–RES-043.
+Acceptance Criteria
+A message sent to the society's WhatsApp number is received via webhook and routed through the same intent classification/AI pipeline as the in-app chat
+Resident identity is correctly resolved from their WhatsApp phone number to their existing `users` record — unrecognized numbers receive an onboarding prompt instead of being treated as an existing resident
+Complaint filing via WhatsApp creates the same structured `complaints` row as the app flow, visible identically on the committee dashboard
+Responses respect Meta's 24-hour free-form messaging window — outside that window, only pre-approved templates can be used, and the system handles this constraint without erroring out
+Document Q&A and FAQ answering work identically to the in-app version, scoped to the correct resident's society
+Dependencies: WA-001 (WhatsApp Business API Setup), WA-003 (Inbound Webhook), AI-001, RES-041/042/043 (underlying AI capabilities).
+
+EPIC 7 — Notifications (Cross-Cutting)
+PLAT-001 — Push Notification Service (FCM Integration)
+  MUST-HAVE  
+Description / Build Prompt
+Set up Firebase Cloud Messaging as the shared push notification infrastructure used by complaints, payments, notices, and bookings. Implement device token registration/refresh handling and a centralized 'send push' internal service that other features call into.
+Acceptance Criteria
+Resident app registers and refreshes FCM device tokens on login and on token rotation, storing them against the user record
+A centralized internal notification service accepts (user_id, title, body, deep_link, category) and handles the FCM send, usable by all features needing push
+Push notifications correctly deep-link into the relevant screen (complaint detail, notice detail, payment confirmation, etc.)
+Failed sends (e.g., stale/invalid token) are logged and stale tokens are cleaned up rather than retried indefinitely
+Dependencies: RES-001 (Login, for user identity to associate tokens with).
+
+PLAT-002 — SMS Fallback for Critical Alerts
+  SHOULD-HAVE  
+Description / Build Prompt
+Implement an SMS fallback channel (via an SMS gateway provider) used only for critical alerts such as payment failure or security alerts, used when push/WhatsApp delivery cannot be guaranteed or for alerts deemed too important to risk being missed.
+Acceptance Criteria
+Critical alert categories (payment failure, security alert) trigger an SMS in addition to push/WhatsApp, regardless of the resident's in-app notification preference toggles
+SMS content is concise and includes a deep link or clear next action where relevant
+SMS sending is logged with delivery status where the provider supports delivery callbacks
+Non-critical categories never use SMS, to avoid cost blowout and alert fatigue
+Dependencies: PLAT-001 (Push Notification Service), an SMS gateway provider account set up.
+
+RES-026B — Notification Fan-Out Engine (Single Action → Push + WhatsApp + In-App)
+  MUST-HAVE  
+Description / Build Prompt
+Build the shared fan-out service that, given a single 'send notification' trigger (e.g., notice broadcast, payment reminder, complaint status change), dispatches across all enabled channels (push, WhatsApp, in-app feed) and tracks delivery status per channel per resident in `notice_delivery_log` (or an equivalent generalized delivery log).
+Acceptance Criteria
+A single backend call to the fan-out service results in correctly dispatched messages across all channels enabled for that notification type and resident preference
+Delivery status (sent/delivered/read/failed) is tracked per channel per resident and queryable for the committee delivery-status dashboard (ADM-013)
+A failure in one channel (e.g., WhatsApp template not yet approved) does not block delivery via other channels (e.g., push still sends)
+Fan-out respects resident notification preferences (RES-026) and WhatsApp opt-out status (WA-008) per channel
+Dependencies: PLAT-001 (Push Service), WA-001-003 (WhatsApp setup), RES-026 (Notification Preferences).
+
+EPIC 8 — Documents (Resident-facing)
+RES-050 — Society Bye-Laws Repository (Resident View)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a resident-facing screen listing society documents (bye-laws, MOM archive) uploaded by the committee, with the ability to view/download each as a PDF.
+Acceptance Criteria
+Resident can browse a list of available society documents, categorized by type (bye_law, mom, notice_archive)
+Tapping a document opens or downloads the PDF from object storage
+List reflects only documents belonging to the resident's own society (tenant isolation enforced)
+Newly uploaded documents from the committee appear in this list without requiring an app update
+Dependencies: DOC-001 (Document Repository Management, committee-side upload).
+
+RES-051 — NOC Request Flow
+  SHOULD-HAVE  
+Description / Build Prompt
+Allow a resident to submit a No Objection Certificate (NOC) request (e.g., for a sale, loan, or rental purpose), specifying purpose and any required supporting documents, which then enters a committee approval queue.
+Acceptance Criteria
+Resident can submit an NOC request specifying purpose and optionally attach supporting documents
+Request appears in the committee's NOC approval queue (ADM-022) with status pending
+Resident receives a notification when their NOC request is approved, rejected, or needs more information
+Approved NOC requests generate a downloadable certificate/document for the resident, where applicable
+Dependencies: RES-002 (Flat Linking), ADM-022 (NOC Request Approval Workflow, committee-side).
+
+RES-052 — Personal Document Vault
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build an optional, private (resident-only-visible) document storage area where a resident can upload their own documents (e.g., rental agreement, ID proof) for personal reference. These are not visible to the committee unless explicitly shared.
+Acceptance Criteria
+Resident can upload personal documents to a private vault, visible only to themselves (not committee, not other residents)
+Resident can delete their own uploaded documents at any time
+Storage is clearly separated (e.g., different bucket/prefix and access control) from society-wide documents to prevent accidental cross-visibility
+Feature is clearly optional and does not block any other onboarding or core flow
+Dependencies: RES-001 (Login). Independent of other document features.
+
+EPIC 9 — Visitor & Gate Management (Phase 2)
+RES-060 — Pre-Approve Visitor Entry
+  NICE-TO-HAVE  
+Description / Build Prompt
+Allow a resident to pre-approve an expected visitor by entering name, photo (optional), purpose of visit, and expected time window, generating a record the gate security can verify against.
+Acceptance Criteria
+Resident can create a visitor pre-approval with name, optional photo, purpose, and expected time window
+Pre-approval generates a unique reference (QR code or OTP, see RES-061) tied to that visitor entry
+Resident can view and cancel a pending pre-approval before the visitor arrives
+Expired pre-approvals (past expected time window with no entry) are automatically marked expired rather than remaining indefinitely pending
+Dependencies: RES-001 (Login), RES-002 (Flat Linking). Explicitly Phase 2 — not required for MVP launch.
+
+RES-061 — QR Code/OTP-Based Gate Entry for Pre-Approved Guests
+  NICE-TO-HAVE  
+Description / Build Prompt
+Generate a QR code or one-time code for each pre-approved visitor entry that can be scanned/entered by security staff at the gate to verify and log entry, updating the visitor log.
+Acceptance Criteria
+Each pre-approval (RES-060) generates a unique, time-bound QR code or OTP that can be shared with the visitor
+Security staff app/login can scan or enter the code to verify validity and mark entry, creating a visitor log entry with timestamp
+Used/expired codes cannot be reused for a second entry without a new pre-approval
+Failed/invalid code scans show a clear rejection reason to security staff (expired, already used, not found)
+Dependencies: RES-060 (Pre-Approve Visitor Entry), SEC-001 (Security Guard App/Login).
+
+RES-062 — Delivery Notification (Parcel Arrival Alert)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Allow gate security to log a delivery/parcel arrival against a flat, triggering a push/WhatsApp notification to the resident that a parcel has arrived at the gate.
+Acceptance Criteria
+Security staff can log a delivery arrival, specifying the flat number and optionally courier/parcel details
+Resident receives a push and/or WhatsApp notification promptly after the delivery is logged
+Delivery log entries are visible in the resident's visitor/delivery history
+Multiple deliveries to the same flat on the same day are each logged distinctly, not deduplicated/merged
+Dependencies: SEC-001 (Security Guard App/Login), PLAT-001 (Push Notification Service).
+
+RES-063 — Recurring Entry Pass (Maid, Driver, Cab)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Allow a resident to create a recurring/standing entry pass for regular staff (maid, driver) or recurring services (cab), valid across a date range and optionally time-of-day window, reducing the need for daily pre-approval.
+Acceptance Criteria
+Resident can create a recurring pass with staff name, category, and validity date range (and optionally a daily time window)
+Security staff verifying entry against a recurring pass logs each entry as a separate visitor log event, referencing the same pass
+Resident can revoke a recurring pass at any time, immediately invalidating future entries against it
+Expired recurring passes are automatically rejected at the gate without manual intervention
+Dependencies: RES-060 (Pre-Approve Visitor Entry), SEC-001 (Security Guard App/Login).
+
+RES-064 — Visitor Log History
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build a resident-facing screen showing the history of visitors, deliveries, and recurring-pass entries logged against their flat.
+Acceptance Criteria
+Resident can view a chronological log of all visitor/delivery entries recorded against their flat
+Log entries show visitor name/category, entry timestamp, and which security staff member logged it
+Log is filterable by type (visitor, delivery, recurring staff)
+Data is scoped strictly to the resident's own flat — no visibility into other flats' visitor logs
+Dependencies: RES-061, RES-062, RES-063 (the various entry logging flows).
+
+EPIC 10 — Community / Marketplace (Phase 2)
+RES-070 — Buy/Sell/Rent Listings Among Residents
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build a simple classifieds feature where residents can post items for sale/rent, visible only to other residents of the same society, with basic listing fields (title, description, price, photo, contact method).
+Acceptance Criteria
+Resident can create a listing with title, description, price, category, and photo(s)
+Listings are visible only to residents of the same society (tenant-scoped)
+Resident can mark their own listing as sold/closed, removing it from the active feed
+Basic reporting/flagging mechanism exists for inappropriate listings, routed to the committee for review
+Dependencies: RES-001 (Login), RES-002 (Flat Linking). Phase 2 feature — not required for MVP.
+
+RES-071 — Local Service Provider Directory with Ratings
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build a directory of local service providers (electrician, plumber, tutor, maid) that residents can browse and rate, separate from the committee's internal vendor management (ADM-019), intended for community-sourced recommendations.
+Acceptance Criteria
+Resident can browse a categorized directory of service providers with name, contact, category, and average rating
+Resident can add a new service provider to the directory and/or rate an existing one (1-5 stars plus optional comment)
+Directory is scoped per-society (a provider added by one society's residents doesn't automatically appear for another society, unless explicitly shared)
+Ratings display an average and count, updating as new ratings are added
+Dependencies: RES-001 (Login). Phase 2 — independent of committee vendor management.
+
+RES-072 — Society-Level Classifieds/Announcements Board
+  NICE-TO-HAVE  
+Description / Build Prompt
+A lightweight community bulletin board distinct from official committee notices, where residents can post non-official community announcements (e.g., 'looking for a carpool partner').
+Acceptance Criteria
+Resident can post a community announcement with a title and description, visible to their society only
+Board is clearly visually distinguished from official committee Notices (RES-020) to avoid confusion about authority/source
+Resident can delete their own posts
+Committee retains moderation ability to remove inappropriate posts
+Dependencies: RES-001 (Login). Phase 2.
+
+RES-073 — Lost & Found
+  NICE-TO-HAVE  
+Description / Build Prompt
+A simple lost-and-found posting feature where residents can post items lost or found within the society premises, visible to all residents of that society.
+Acceptance Criteria
+Resident can create a lost or found post with description, optional photo, and location/date
+Posts are listed in a simple feed, filterable by Lost vs Found
+Resident can mark their own post as resolved, removing it from the active feed
+Feed is scoped to the resident's own society
+Dependencies: RES-001 (Login). Phase 2.
+
+EPIC 11 — Committee: Complaint Management
+ADM-001 — Centralized Complaint Inbox (Filter by Status/Category/Block/Urgency)
+  MUST-HAVE  
+Description / Build Prompt
+Build the committee web dashboard's complaint inbox: a table/list view of all complaints across the society, filterable by status, category, block, and urgency, with the ability to open a complaint for full detail, assign it, add internal notes, and update status.
+Acceptance Criteria
+Dashboard lists all complaints for the logged-in admin's society, with filters for status, category, block, and urgency that can be combined
+Each row shows ticket ID, category, flat/block, urgency, status, and time since submission at a glance
+Opening a complaint shows full detail: description, photos/video, status history, internal notes, and assignment
+Admin can update status (Submitted → Assigned → In Progress → Resolved → Closed), with each transition timestamped
+Data is correctly scoped to the admin's own society only (tenant isolation enforced at the API layer, not just UI filtering)
+Dependencies: RES-010 (Submit Complaint, for data to manage); core complaints schema in place.
+
+ADM-001B — Assign Complaint to Vendor/Staff Member
+  MUST-HAVE  
+Description / Build Prompt
+Within the complaint detail view, allow an admin to assign a complaint to a vendor (from the vendor directory, ADM-019) or internal staff member, setting `complaints.assigned_to` and optionally an ETA.
+Acceptance Criteria
+Admin can select a vendor or staff member from a searchable dropdown when assigning a complaint
+Assignment updates `complaints.assigned_to` and triggers a status change to Assigned if not already past that stage
+Assignment optionally includes an ETA field, which becomes visible to the resident (RES-014)
+Reassignment (changing the assignee after initial assignment) is supported and logged in the complaint's history
+Dependencies: ADM-001 (Complaint Inbox), ADM-019 (Vendor Directory).
+
+ADM-001C — Internal Notes on Complaints
+  SHOULD-HAVE  
+Description / Build Prompt
+Allow committee admins to add internal notes to a complaint, visible only to committee members (not residents), for coordination purposes.
+Acceptance Criteria
+Admin can add a free-text internal note to any complaint, timestamped and attributed to the admin who wrote it
+Internal notes are never exposed in the resident-facing complaint detail view (RES-013) under any circumstance
+Multiple notes can be added over time, displayed in chronological order on the complaint detail screen
+Notes support basic text only (no need for rich formatting in MVP)
+Dependencies: ADM-001 (Complaint Inbox).
+
+ADM-001D — Bulk Status Updates
+  SHOULD-HAVE  
+Description / Build Prompt
+Allow an admin to select multiple complaints in the inbox (e.g., via checkboxes) and apply a status update to all selected at once.
+Acceptance Criteria
+Admin can multi-select complaints via checkboxes in the inbox table view
+A bulk action bar appears allowing a single status update to be applied to all selected complaints
+Each affected complaint's individual status history correctly reflects the bulk update as a discrete event (not merged/lost)
+Bulk update triggers the same downstream notifications (push/WhatsApp to residents) as an individual status change
+Dependencies: ADM-001 (Complaint Inbox).
+
+ADM-006 — Complaint Analytics (Common Issues, Resolution Time Trends)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build an analytics view summarizing complaint data: most common categories, average/median resolution time, SLA breach rate, and trend over time (e.g., last 30/90 days), to help committees identify recurring issues.
+Acceptance Criteria
+Dashboard shows a breakdown of complaints by category over a selectable date range, ranked by frequency
+Average and median resolution time (from submitted to resolved) is calculated and displayed, segmented by category if useful
+SLA breach rate (% of complaints that breached SLA, per RES-017) is shown as a trend over time
+Charts/numbers update correctly as new complaint data accumulates — not a one-time static snapshot
+Dependencies: ADM-001 (Complaint Inbox), RES-017 (SLA Escalation, for breach data).
+
+EPIC 12 — Committee: Resident & Flat Management
+ADM-002 — Master Resident Database (CRUD)
+  MUST-HAVE  
+Description / Build Prompt
+Build the committee dashboard's resident directory: a searchable, filterable table of all residents in the society with full CRUD capability for committee admins (add, edit, deactivate residents), including their flat assignment, role, and contact details.
+Acceptance Criteria
+Admin can view a paginated, searchable (by name, flat, phone) list of all residents in their society
+Admin can manually add a resident record (e.g., for pre-loading before the resident downloads the app), edit existing details, and deactivate (soft-delete) a resident
+Each resident row shows flat, role (owner/tenant/family), contact info, and account status (active/pending approval/deactivated)
+All operations are scoped to the admin's own society (tenant isolation enforced server-side)
+Dependencies: Core users/flat_residents schema in place. Feeds RES-002 (Flat Linking approval queue).
+
+ADM-003 — Bulk Import Residents (CSV Upload)
+  MUST-HAVE  
+Description / Build Prompt
+Allow committee admins to bulk-upload resident and flat data via CSV (e.g., flat number, owner name, phone number) to pre-load the resident database ahead of resident self-onboarding, supporting the auto-verification flow in RES-002.
+Acceptance Criteria
+Admin can download a CSV template with required columns and upload a filled-in CSV
+System validates the CSV on upload, showing clear row-level errors (e.g., invalid phone format, duplicate flat) before committing any data
+Successfully validated rows are committed as pre-loaded resident/flat records that the auto-verification flow (RES-002) can match against
+Partial success is supported — valid rows can be imported while invalid rows are reported back for correction, rather than an all-or-nothing failure
+Dependencies: ADM-002 (Master Resident Database).
+
+ADM-004 — Flat-Wise Ownership/Tenancy Records
+  MUST-HAVE  
+Description / Build Prompt
+Provide a flat-centric view (as opposed to resident-centric) showing, per flat, the current and historical ownership/tenancy records, leveraging the `flat_residents` junction table's move-in/move-out history.
+Acceptance Criteria
+Admin can view any flat's full resident history, including past owners/tenants with move-in and move-out dates
+Current primary resident(s) for a flat are clearly distinguished from historical/former residents
+View supports navigating directly from a flat to its resident history and back to the resident's other details
+Data correctly reflects changes made via the Move-Out/Move-In flow (RES-006)
+Dependencies: ADM-002 (Master Resident Database), RES-006 (Move-Out/Move-In Flow).
+
+ADM-005 — Resident Verification/Approval Queue
+  MUST-HAVE  
+Description / Build Prompt
+Build the approval queue UI where pending flat-linking requests (from RES-002, when not auto-verified) appear for committee review, with approve/reject actions.
+Acceptance Criteria
+Admin sees a queue of pending resident-flat link requests, showing resident name, phone, claimed flat, and role (owner/tenant)
+Admin can approve a request, which finalizes the `flat_residents` record and unlocks the resident's app access
+Admin can reject a request with an optional reason, notifying the resident and allowing them to retry/correct their flat selection
+Queue updates in real time or near-real time as new requests come in, without requiring a manual refresh to discover them
+Dependencies: RES-002 (Flat/Unit Linking), ADM-002 (Master Resident Database).
+
+ADM-005B — Block/Tower Hierarchy Setup
+  MUST-HAVE  
+Description / Build Prompt
+Allow a committee admin to define the society's physical structure — blocks/towers and the flats within each — as the foundational data that resident onboarding (RES-002) and billing depend on.
+Acceptance Criteria
+Admin can create, rename, and delete blocks/towers for their society
+Admin can add flats under a block, specifying flat number and flat_type (used later for billing categorization)
+Bulk creation (e.g., 'Tower A, Floors 1-10, 4 flats per floor') is supported to avoid painful one-by-one entry for large societies
+Once a flat has active residents or billing history, deleting it is blocked or requires explicit confirmation with consequences explained
+Dependencies: Core society/blocks/flats schema in place. Should be completed early — RES-002 depends on this data existing.
+
+EPIC 13 — Committee: Financial Management
+ADM-008 — Maintenance Billing Setup (Per-Flat / Per-Sqft / Flat-Rate)
+  MUST-HAVE  
+Description / Build Prompt
+Build the committee billing configuration screen where the admin chooses a billing model (flat-rate, per-sqft, or per flat-type) and sets corresponding rates, due day of month, and late fee rules, persisted to `billing_config`.
+Acceptance Criteria
+Admin can select one billing model and configure its corresponding rate structure (a single flat rate, a per-sqft rate applied against each flat's size, or distinct rates per flat_type category)
+Admin sets a due day of month and a late fee rule (e.g., flat amount or percentage, applied after N days overdue)
+Saved configuration is used by the invoice auto-generation job (ADM-009) without requiring further manual input each month
+Changing the billing config affects future invoice generation only — it does not retroactively alter already-generated invoices
+Dependencies: ADM-005B (Block/Tower Hierarchy, for flat_type data); core billing_config schema.
+
+ADM-009 — Auto-Generate Monthly Invoices (Cron Job)
+  MUST-HAVE  
+Description / Build Prompt
+Build a scheduled background job (e.g., BullMQ cron) that, based on each society's `billing_config`, generates an `invoices` row for every active flat on the configured billing cycle, computing the correct amount per the chosen billing model.
+Acceptance Criteria
+On the configured schedule (e.g., 1st of each month), the job generates one invoice per active flat per society, with the correct amount per that society's billing model
+Job is idempotent — re-running it for a period that's already been billed does not create duplicate invoices
+Newly added flats (e.g., mid-cycle) are correctly included in the next billing cycle without manual intervention
+Job failures are logged and alertable, given the financial criticality of this path
+Generated invoices immediately trigger downstream PDF generation (PAY-008) and become visible to residents (PAY-001)
+Dependencies: ADM-008 (Billing Setup), background job infrastructure (BullMQ/Redis) set up.
+
+ADM-010 — Payment Collection Dashboard (Paid/Pending/Overdue at a Glance)
+  MUST-HAVE  
+Description / Build Prompt
+Build a committee dashboard view summarizing collection status across the society: total collected, pending, and overdue amounts for the current billing period, with drill-down to a flat-level list.
+Acceptance Criteria
+Dashboard shows aggregate totals for Paid, Pending, and Overdue amounts for the current billing period, updating as payments come in
+Admin can drill down to see a flat-level list showing each flat's payment status for the period
+Collection % (paid amount / total billed) is calculated and displayed prominently, since this is a named success metric
+Dashboard supports viewing historical periods, not just the current one
+Dependencies: ADM-009 (Auto-generate Invoices), PAY-002/PAY-010 (Payments and webhook confirmation), ADM-011 (Manual Payment Recording).
+
+ADM-014 — Reminder Automation (Auto WhatsApp/Push for Due/Overdue Payments)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a scheduled job that automatically sends payment reminders (via the notification fan-out engine, RES-026B) to residents with upcoming or overdue dues, on a configurable schedule (e.g., 3 days before due, on due date, and weekly while overdue).
+Acceptance Criteria
+Reminder job runs on a schedule and identifies flats with pending or overdue invoices
+Reminders are sent via the fan-out engine (push + WhatsApp) per resident notification preferences
+Reminder cadence (days before due, frequency while overdue) is configurable per society, not hardcoded
+A resident who has already paid does not receive a reminder for that invoice, even if the job runs again before the next cycle
+WhatsApp reminders use a pre-approved template with a deep link/button to the in-app payment screen
+Dependencies: ADM-009 (Invoice Generation), RES-026B (Notification Fan-Out Engine), WA-002 (Template Approval).
+
+ADM-017 — Expense Tracking (Vendor Payments, Utility Bills) — Phase 2
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build a lightweight expense-tracking module letting the treasurer log outgoing society expenses (vendor payments, utility bills) for basic income/expense visibility, explicitly scoped as accounting-lite (not full GST-compliant accounting software).
+Acceptance Criteria
+Treasurer can log an expense with category, amount, vendor (optional link to vendor directory), date, and optional proof attachment
+Expenses are listed in a simple ledger view, filterable by category and date range
+Expense data feeds into the income/expense summary report (ADM-018)
+Feature explicitly does not attempt GST invoicing/compliance — this is documented as a non-goal in the UI/help text to set correct expectations
+Dependencies: ADM-007 area features. Phase 2 — not required for MVP.
+
+ADM-018 — Financial Reports (Collection %, Outstanding Dues, Income/Expense Summary)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build exportable financial reports summarizing collection percentage, outstanding dues by flat, and (once ADM-017 exists) income vs. expense, with PDF/Excel export per the Reports module (ADM-023).
+Acceptance Criteria
+Admin can generate a report showing collection % for a selected date range
+Admin can generate an outstanding dues report listing all flats with unpaid amounts, sortable by amount or days overdue
+Once expense tracking exists, an income vs. expense summary report is available for a selected period
+All financial reports support export to PDF and Excel (reuses ADM-023's export infrastructure)
+Dependencies: ADM-010 (Collection Dashboard), ADM-023 (Exportable Reports), ADM-017 (Expense Tracking, for the income/expense portion only).
+
+EPIC 14 — Committee: Announcements & Notices
+ADM-012 — Compose and Broadcast Notices (Targeted: All / Block / Specific Flats)
+  MUST-HAVE  
+Description / Build Prompt
+Build the committee dashboard's notice composer: title, body, category, and audience targeting (all residents, a specific block, or specific flats), creating a `notices` row and triggering the fan-out engine (RES-026B) across selected channels.
+Acceptance Criteria
+Admin can compose a notice with title, body, category, and select an audience (all / specific block(s) / specific flat(s))
+Admin selects which channels to send through (app, WhatsApp, push), at least one of which must be selected
+On send, a `notices` row is created and the fan-out engine is invoked, correctly resolving the audience_filter to the actual set of targeted residents
+Sent notices appear immediately in the targeted residents' in-app feed (RES-020) regardless of push/WhatsApp delivery success
+Dependencies: RES-026B (Notification Fan-Out Engine), ADM-002 (Resident Database, to resolve audience targeting).
+
+ADM-012B — AI-Assisted Notice Drafting
+  SHOULD-HAVE  
+Description / Build Prompt
+Add an 'AI Draft' option in the notice composer where the admin types a rough idea (e.g., 'water tank cleaning on Sunday') and the AI generates a polished, appropriately formal notice draft for the admin to review and edit before sending.
+Acceptance Criteria
+Admin can enter a brief, informal description of what the notice should communicate and trigger an 'AI Draft' action
+AI returns a polished draft matching the tone-of-voice guidelines (simple, respectful, slightly formal) within a few seconds
+Draft populates the composer's body field as editable text — it is never sent without the admin reviewing/confirming it first
+AI drafting failure (timeout/error) leaves the composer usable for manual entry, not blocked
+Dependencies: ADM-012 (Compose and Broadcast Notices), AI-001 (Claude API Integration).
+
+ADM-012C — Schedule Notices for Future Send
+  SHOULD-HAVE  
+Description / Build Prompt
+Allow an admin to schedule a composed notice to send at a future date/time rather than immediately, persisting `notices.scheduled_at` and having a background job trigger the actual send at that time.
+Acceptance Criteria
+Admin can select 'Send Later' and pick a future date/time when composing a notice
+A background job checks for notices with `scheduled_at` due and triggers the fan-out send at the correct time
+Scheduled notices can be edited or cancelled by the admin any time before the scheduled send time
+Once sent (scheduled time reached), the notice behaves identically to an immediately-sent one for tracking purposes
+Dependencies: ADM-012 (Compose and Broadcast Notices), background job infrastructure.
+
+ADM-013 — Delivery Status Dashboard (Sent/Delivered/Read per Channel)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a per-notice delivery status view for the committee, breaking down sent/delivered/read counts per channel (app, push, WhatsApp), sourced from `notice_delivery_log`.
+Acceptance Criteria
+Admin can open any sent notice and see aggregate counts of sent/delivered/read, broken down by channel
+For critical notices requiring acknowledgment (RES-025), the same view shows acknowledgment completion rate
+Admin can drill down to see which specific residents have/haven't engaged with a notice, to follow up manually if needed
+Numbers update as delivery/read callbacks (especially from WhatsApp/Meta) arrive asynchronously after send
+Dependencies: ADM-012 (Compose and Broadcast), RES-026B (Fan-Out Engine, for delivery log data), RES-025 (Acknowledgment Requirement).
+
+EPIC 15 — Committee: Events & Amenities
+ADM-015 — Create/Manage Events
+  MUST-HAVE  
+Description / Build Prompt
+Build the committee dashboard's event management screen: create, edit, and cancel society events with title, description, start/end time, and location, feeding the resident-facing event calendar (RES-030).
+Acceptance Criteria
+Admin can create an event with title, description, start/end time, and location
+Admin can edit or cancel an existing upcoming event, with cancellation triggering a notification to residents who RSVP'd
+Past events remain viewable (read-only) in the admin's event management list for reference
+Newly created/edited events appear in the resident-facing calendar (RES-030) promptly
+Dependencies: Core events schema in place.
+
+ADM-016 — Configure Bookable Amenities (Capacity, Fee, Time Slots)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build the admin screen for defining bookable amenities (e.g., clubhouse, gym, pool) including capacity, optional fee, and available time slot structure, feeding the resident booking flow (RES-032).
+Acceptance Criteria
+Admin can create an amenity with name, capacity, optional fee, and a slot configuration (e.g., slot duration and operating hours)
+Admin can edit amenity details, including disabling an amenity temporarily (e.g., for maintenance) without deleting its booking history
+Slot generation correctly produces bookable time windows consistent with the configured operating hours and slot duration
+Changes to amenity configuration do not retroactively invalidate already-confirmed bookings
+Dependencies: Core amenities schema in place. Feeds RES-032 (Amenity Booking).
+
+ADM-016B — View Booking Calendar
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a committee-facing calendar view showing all amenity bookings across the society, filterable by amenity, useful for spotting conflicts or planning maintenance windows.
+Acceptance Criteria
+Admin can view a calendar showing all bookings for a selected amenity (or all amenities) over a date range
+Calendar clearly shows which flat made each booking, with the ability to drill into booking detail
+View correctly reflects cancellations (RES-035) without delay
+Dependencies: ADM-016 (Configure Bookable Amenities), RES-032 (Amenity Booking).
+
+ADM-016C — Approve/Reject Bookings (If Required)
+  NICE-TO-HAVE  
+Description / Build Prompt
+For amenities configured to require committee approval (rather than instant confirmation), build an approval queue where admins can approve or reject pending bookings.
+Acceptance Criteria
+Amenities can be flagged as 'requires approval', in which case resident bookings enter a pending state instead of instant confirmation
+Admin sees a queue of pending bookings and can approve or reject each, with an optional reason for rejection
+Resident is notified of the approval/rejection decision
+Rejected bookings release the held slot back to general availability
+Dependencies: ADM-016 (Configure Bookable Amenities), RES-032 (Amenity Booking).
+
+EPIC 16 — Committee: Staff & Vendor Management
+ADM-019 — Staff Directory (Security Guards, Housekeeping, Electricians on Contract)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a committee-facing directory of on-contract staff (security, housekeeping, etc.) with basic contact and role info, distinct from the external vendor directory (ADM-020).
+Acceptance Criteria
+Admin can add/edit/remove staff records with name, role/category, contact number, and contract status
+Staff records are usable as assignees in the complaint assignment flow (ADM-001B)
+Directory is scoped per-society
+Deactivating a staff member does not delete historical complaint assignment records referencing them
+Dependencies: Core schema for staff/vendors. Feeds ADM-001B (Assign Complaint).
+
+ADM-020 — Vendor Directory with Ratings/History
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a directory of external vendors (plumbers, electricians, etc. not on staff) with contact info, category, and a rating derived from resident complaint-closure ratings (RES-015) when that vendor was assigned.
+Acceptance Criteria
+Admin can add/edit/remove vendor records with name, category, contact, and notes
+Vendor's average rating is automatically computed from `complaints.resident_rating` across complaints where that vendor was the assignee
+Admin can view a vendor's full assignment history (which complaints they were assigned to, and outcomes)
+Vendors are usable as assignees in ADM-001B (Assign Complaint)
+Dependencies: Core vendors schema, RES-015 (Resident Rating, for computing vendor ratings).
+
+ADM-021 — Assign Vendors to Complaint Categories (Default Routing)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Allow an admin to configure default vendor assignment per complaint category (e.g., all 'plumbing' complaints default-suggest a specific vendor), speeding up the manual assignment step in ADM-001B.
+Acceptance Criteria
+Admin can configure one or more default vendors per complaint category
+When opening a new complaint for assignment, the configured default vendor(s) for that category are pre-suggested (but not auto-assigned without admin confirmation)
+Default routing rules can be changed at any time and only affect future suggestions, not existing assignments
+Categories without a configured default simply show no pre-suggestion, without error
+Dependencies: ADM-020 (Vendor Directory), ADM-001B (Assign Complaint).
+
+EPIC 17 — Committee: AI & Analytics
+ADM-024 — AI-Generated Society Health Summary (Weekly Digest)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build a scheduled job that generates a weekly digest summarizing top complaints, collection rate, and resident engagement, using the LLM to produce a readable narrative summary from underlying structured metrics, delivered to committee members via push/WhatsApp/email.
+Acceptance Criteria
+A weekly scheduled job aggregates the prior week's complaint counts/categories, collection rate, and engagement metrics (e.g., app opens, AI chat usage)
+The LLM generates a short narrative summary from these structured metrics (not from raw unaggregated data) to avoid hallucination
+Digest is delivered to committee members via at least one configured channel (push/WhatsApp/email)
+Digest generation failure does not crash the underlying metrics computation — metrics are still viewable on-demand in the dashboard even if the narrative step fails
+Dependencies: ADM-006 (Complaint Analytics), ADM-010 (Collection Dashboard), AI-001 (Claude API Integration).
+
+ADM-025 — Resident Sentiment Trend (from Complaint Tone / AI Chat Patterns)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Analyze complaint descriptions and AI chat interactions (in aggregate, not individually surfaced in a way that identifies a single resident's private sentiment inappropriately) to produce a society-level sentiment trend over time, surfaced to the committee as a general indicator.
+Acceptance Criteria
+A backend job periodically runs sentiment analysis (via LLM or a lighter classifier) over recent complaint descriptions and chat logs, in aggregate
+Dashboard shows a society-level sentiment trend line over time (e.g., improving/declining/stable), not individual resident-level sentiment scores presented as a surveillance feature
+Feature includes a clear internal note/documentation that this is an aggregate indicator, not a tool for monitoring individual residents, to guide responsible use
+Sentiment computation failures do not block any other analytics feature
+Dependencies: ADM-006 (Complaint Analytics), AI-001 (Claude API Integration), ai_conversation_log data availability.
+
+ADM-026 — Meeting Summary Generation (Upload MOM Audio/Notes → AI Summary)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Allow a committee admin to upload meeting audio or rough notes and have the AI generate a structured Minutes of Meeting (MOM) summary, which the admin can review/edit before saving to the document repository (DOC-001).
+Acceptance Criteria
+Admin can upload an audio file or paste rough notes from a committee meeting
+If audio is uploaded, it is transcribed (via a speech-to-text step) before being passed to the LLM for summarization
+AI generates a structured MOM draft (attendees, agenda items, decisions, action items where identifiable) for admin review
+Admin must explicitly approve/save the draft before it's added to the document repository — it is never auto-published
+Large audio files are handled asynchronously (background job) rather than blocking the UI
+Dependencies: AI-001 (Claude API Integration), DOC-001 (Document Repository Management).
+
+ADM-027 — Multilingual Notice Translation
+  NICE-TO-HAVE  
+Description / Build Prompt
+Allow a committee admin composing a notice to generate translated versions (e.g., Hindi, regional language) via the LLM, so residents see notices in their preferred language without the admin manually translating.
+Acceptance Criteria
+Admin can trigger AI translation of a composed notice into one or more configured languages
+Translated versions are stored alongside the original and the correct language version is shown to each resident per their `language_preference` (RES-044)
+Admin can review/edit AI-generated translations before the notice is sent
+If translation fails for a language, the notice still sends successfully in the original language as a fallback for affected residents
+Dependencies: ADM-012 (Compose and Broadcast Notices), RES-044 (Multilingual Support), AI-001.
+
+EPIC 18 — Committee: Governance
+ADM-028 — Committee Member Roles & Permission Levels (President, Secretary, Treasurer)
+  MUST-HAVE  
+Description / Build Prompt
+Implement role-based access control for committee members, with distinct roles (President, Secretary, Treasurer, and a general Committee Member) mapping to different permission levels enforced at the API layer.
+Acceptance Criteria
+Admin (with sufficient permission) can assign committee roles to users via the `committee_roles` table
+Each role maps to a defined permission set (e.g., Treasurer can access financial reports and billing config; general members may have read-only access to some areas)
+Permission checks are enforced server-side on every relevant API endpoint, not just hidden/shown in the UI
+Attempting an action without sufficient permission returns a clear, non-technical error message and is logged
+Dependencies: Core committee_roles schema, ADM-002 (Resident Database, since committee members are also users).
+
+DOC-001 — Document Repository Management (Bye-Laws, AGM Minutes)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build the committee-facing document repository: upload, categorize (bye_law/mom/notice_archive), and manage society documents, storing files in object storage with metadata in the `documents` table.
+Acceptance Criteria
+Admin can upload a document, assign a category and title, and have it stored in object storage with the `documents` row created
+Admin can replace or remove a previously uploaded document, with removal logged in the audit trail
+Uploaded documents are immediately available to the resident-facing repository view (RES-050)
+Document upload triggers the embedding pipeline (DOC-003) for AI Q&A, where applicable, without blocking the upload UI on embedding completion
+Dependencies: ADM-028 (Permission levels, to restrict who can upload/manage documents).
+
+ADM-022 — NOC Request Approval Workflow
+  SHOULD-HAVE  
+Description / Build Prompt
+Build the committee-side approval queue for NOC requests submitted by residents (RES-051), allowing approve/reject with comments and generating an approved certificate document.
+Acceptance Criteria
+Admin sees a queue of pending NOC requests with purpose and any attached supporting documents
+Admin can approve (optionally generating/uploading a certificate document) or reject (with a reason) each request
+Resident is notified of the decision via the standard notification fan-out
+Approved/rejected requests move out of the pending queue but remain viewable in a history view
+Dependencies: RES-051 (NOC Request Flow), RES-026B (Notification Fan-Out Engine).
+
+ADM-029 — Audit Log (Who Changed What, When)
+  MUST-HAVE  
+Description / Build Prompt
+Implement a centralized audit logging mechanism capturing key state-changing actions across the platform (manual payments, resident approvals, notice sends, document changes, role changes) into the `audit_log` table, with a committee-facing viewer.
+Acceptance Criteria
+All specified sensitive actions (manual payment recording, resident approval/rejection, role assignment, document upload/removal, NOC decisions) write an `audit_log` row capturing actor, action, target entity/id, timestamp, and relevant metadata
+Admin (with sufficient permission, e.g., President/Secretary) can view a filterable audit log screen (by actor, action type, date range)
+Audit log entries are immutable — no UI or API path exists to edit or delete an existing audit log row
+Audit logging failure does not block or roll back the underlying action it's logging (logging is best-effort but monitored/alertable if it fails)
+Dependencies: ADM-028 (Permission levels, for who can view the log). Should be implemented early since many other tickets depend on it writing entries.
+
+EPIC 19 — Committee: Reports
+ADM-023 — Exportable PDF/Excel Reports (Financial, Complaints, Occupancy) with Custom Date Range
+  SHOULD-HAVE  
+Description / Build Prompt
+Build a generalized report export system supporting financial reports (ADM-018), complaint analytics (ADM-006), and occupancy/resident data, each exportable to PDF and Excel with a custom date range filter.
+Acceptance Criteria
+Admin can select a report type (financial, complaints, occupancy), a date range, and export to either PDF or Excel format
+Exported PDF reports are well-formatted (not a raw data dump) with society branding/header
+Exported Excel reports contain properly typed columns (dates as dates, numbers as numbers) usable for further analysis, not just text
+Large date ranges/datasets export without timing out (handled asynchronously with a download-when-ready notification if needed)
+Dependencies: ADM-006 (Complaint Analytics), ADM-018 (Financial Reports), ADM-002 (Resident Database, for occupancy data).
+
+EPIC 20 — WhatsApp Integration (Cross-Cutting)
+WA-001 — WhatsApp Business API Setup (Meta Cloud API)
+  MUST-HAVE  
+Description / Build Prompt
+Complete the operational and technical setup to integrate with Meta's official WhatsApp Business Cloud API (not unofficial/third-party APIs, to avoid ban risk): register a WhatsApp Business Account via Meta Business Manager, obtain API credentials, and build the base backend client for sending messages.
+Acceptance Criteria
+WhatsApp Business Account is registered and verified via Meta Business Manager
+Backend has a working integration that can send a basic template message end-to-end in a test environment
+API credentials are stored securely (secrets manager/env vars), never hardcoded
+This setup is explicitly flagged and started in Phase 0, given documented lead time for Meta approvals
+Dependencies: None (largely operational) — must be started early as a hard dependency for Phase 4 features.
+
+WA-002 — Template Message Approval Workflow
+  MUST-HAVE  
+Description / Build Prompt
+Build and document the internal process and any tooling needed to submit WhatsApp message templates (notices, payment reminders, complaint status updates) to Meta for approval, tracking each template's approval status, since Meta requires pre-approval before sending notification-type messages and approval can take 24-48 hours.
+Acceptance Criteria
+A documented list of required message templates exists (notice broadcast, payment reminder, complaint status update, etc.) submitted to Meta ahead of needing them in production
+Backend/admin tooling tracks each template's approval status (pending/approved/rejected) so features relying on a template can check before attempting to send
+Features gracefully handle a not-yet-approved template (e.g., fall back to push/in-app only) rather than failing the entire send operation
+Process for submitting template edits/new templates is documented for future template additions post-launch
+Dependencies: WA-001 (WhatsApp Business API Setup). Should be started early — explicitly called out as a bottleneck risk in the PRD.
+
+WA-003 — Inbound WhatsApp Webhook Endpoint
+  MUST-HAVE  
+Description / Build Prompt
+Build the webhook endpoint that receives inbound WhatsApp messages from residents and routes them to either the AI assistant pipeline (for general queries/complaints) or directly to complaint creation, per the two-way conversation requirement.
+Acceptance Criteria
+Webhook endpoint correctly receives and parses inbound WhatsApp messages per Meta's webhook payload format, verifying the request signature
+Resident's phone number is resolved to an existing `users` record where possible; unrecognized numbers trigger an onboarding-style response rather than an error
+Messages are routed into the same intent classification pipeline used by the in-app AI assistant (RES-042/WA-005)
+Webhook responds within Meta's required timeout window to avoid retries/duplicate processing, with heavier processing (AI calls) handled asynchronously if needed
+Dependencies: WA-001 (WhatsApp Business API Setup), AI-001 (Claude API Integration).
+
+WA-004 — 24-Hour Conversation Window Handling
+  MUST-HAVE  
+Description / Build Prompt
+Implement logic respecting Meta's rule that free-form replies are only allowed within 24 hours of a user-initiated message; outside that window, only pre-approved templates can be sent. This affects both the AI assistant's replies and the reminder/notification system.
+Acceptance Criteria
+Backend tracks the timestamp of each resident's last inbound WhatsApp message per conversation
+Outbound free-form messages (AI assistant replies) are only attempted within the 24-hour window; outside it, the system either prompts the resident to re-initiate or falls back to a template message
+Reminder/notification sends (which are typically business-initiated) always use approved templates regardless of window status, since they are not user-initiated replies
+Attempting to send a free-form message outside the window is caught and handled gracefully (not a silent failure) — logged and, where appropriate, retried via template instead
+Dependencies: WA-003 (Inbound Webhook), WA-002 (Template Approval Workflow).
+
+WA-006 — Two-Way Sync: WhatsApp Replies Create Complaints/Queries in App Backend
+  MUST-HAVE  
+Description / Build Prompt
+Ensure that complaints or queries initiated via WhatsApp (through WA-003's routing) are fully synced into the same backend data model as app-originated ones, so committee admins see a unified inbox regardless of origin channel.
+Acceptance Criteria
+A complaint created via WhatsApp appears identically in the committee's complaint inbox (ADM-001) as one created via the app, with no special-casing required by the admin
+The complaint record stores which channel it originated from (app vs whatsapp) for analytics purposes, without affecting how it's processed
+Status updates made by the committee propagate back to the resident via WhatsApp if that's their channel of origin/preference, reusing the fan-out engine (RES-026B)
+FAQ/document queries asked via WhatsApp are logged in the same `ai_conversation_log` as app-based ones
+Dependencies: WA-003 (Inbound Webhook), WA-005 (WhatsApp AI Assistant), RES-010 (Complaint creation logic), RES-026B (Fan-Out Engine).
+
+WA-008 — Opt-in/Opt-out Management per Resident (Compliance)
+  MUST-HAVE  
+Description / Build Prompt
+Implement WhatsApp messaging consent management: residents must be able to opt in/out of WhatsApp notifications, respecting Meta and Indian regulatory requirements around unsolicited business messaging.
+Acceptance Criteria
+Resident has an explicit, visible setting to opt in or out of WhatsApp notifications, separate from in-app notification preferences
+Opted-out residents receive zero outbound WhatsApp messages from the system (notices, reminders, status updates), with the system falling back to push/in-app only
+Opt-out status is respected immediately upon change, not just for future communications scheduled after a delay
+Initial default state for new residents complies with applicable consent requirements (e.g., explicit opt-in rather than opt-out-by-default, depending on legal guidance)
+Dependencies: RES-026 (Notification Preferences), WA-001 (WhatsApp Business API Setup).
+
+EPIC 21 — Platform-Wide / Cross-Cutting
+PLAT-003 — Multi-Tenancy Data Isolation (Row-Level Scoping by society_id)
+  MUST-HAVE  
+Description / Build Prompt
+Implement and enforce multi-tenancy across the entire backend: every relevant table is scoped by `society_id` (or transitively via flat_id/block_id), with enforcement at the API/middleware layer (and ideally also via Postgres Row-Level Security as a defense-in-depth measure), so one society's data is never accessible to another's users.
+Acceptance Criteria
+Every API endpoint that returns or mutates tenant-scoped data enforces a society_id check derived from the authenticated user's session, not from a client-supplied parameter alone
+Automated tests exist that attempt cross-tenant access (e.g., User A from Society 1 attempting to fetch Society 2's complaint) and confirm it is rejected
+Postgres Row-Level Security policies are evaluated and, where feasible, applied as a second enforcement layer beyond application code
+A documented tenant-scoping pattern/middleware exists that new feature development is expected to follow, to prevent regressions as the codebase grows
+Dependencies: Must be established at the start of backend development (Phase 1) — nearly every other feature depends on this being correct.
+
+PLAT-004 — Role-Based Access Control Middleware (Super Admin → Society Admin → Resident → Security Staff → Vendor)
+  MUST-HAVE  
+Description / Build Prompt
+Build the RBAC middleware enforcing the platform's role hierarchy (Super Admin/internal team, Society Admin/Committee, Resident, Security Staff, Vendor), used across all API endpoints to gate access by role in addition to tenant scoping.
+Acceptance Criteria
+Each authenticated request resolves to a known role, and endpoints declare which roles are permitted to access them
+Attempting an action outside one's role (e.g., a resident trying to access committee-only billing config) is rejected server-side with a clear error, regardless of UI restrictions
+Super Admin role can access cross-tenant data only through the explicitly logged impersonation tool (PLAT-007), not through standard endpoints
+RBAC checks compose correctly with tenant scoping (PLAT-003) — e.g., a Society Admin is restricted to both their role's permissions AND their own society's data
+Dependencies: PLAT-003 (Multi-Tenancy Data Isolation), RES-001 (Login, for role resolution to be meaningful).
+
+PLAT-005 — Multi-Language UI Framework (Hindi/English Minimum)
+  MUST-HAVE  
+Description / Build Prompt
+Set up the i18n/localization framework across both the resident app and committee dashboard, supporting at minimum Hindi and English at launch, with all user-facing static strings externalized into translation files rather than hardcoded.
+Acceptance Criteria
+All user-facing static strings in the resident app and committee dashboard are sourced from translation resource files, not hardcoded inline
+Resident and committee admin can each independently select their preferred UI language, persisted per-user
+Switching language updates all visible UI strings without requiring an app restart (resident app) or full page reload where avoidable (dashboard)
+A documented process exists for adding a new language (e.g., a regional language for a specific pilot city) without code changes beyond adding a translation file
+Dependencies: None — should be set up early to avoid expensive retrofitting of hardcoded strings later.
+
+PLAT-006 — Offline-Tolerant UI (Action Queueing for Security Guard App)
+  SHOULD-HAVE  
+Description / Build Prompt
+Implement offline tolerance for flows that must work with unreliable connectivity, particularly the security guard app (visitor/gate logging): queue actions locally when offline and sync automatically when connectivity returns.
+Acceptance Criteria
+Security guard app can log a visitor entry/delivery while offline, with the action stored locally (e.g., in a local queue/database)
+Queued actions automatically sync to the backend once connectivity is restored, without requiring manual user action to trigger sync
+UI clearly indicates when the app is in offline mode and when queued actions are pending sync
+Conflicting or duplicate syncs (e.g., the same action queued twice) are handled idempotently on the backend
+Dependencies: SEC-001 (Security Guard App/Login). Explicitly important for Phase 2 visitor management but the underlying pattern should be considered architecture-wide.
+
+PLAT-007 — Data Export/Deletion (DPDP Act Compliance)
+  MUST-HAVE  
+Description / Build Prompt
+Implement data subject rights required under India's Digital Personal Data Protection Act 2023: a resident-initiated flow to export their personal data and a right-to-deletion flow, plus consent logging for data collection.
+Acceptance Criteria
+Resident can request an export of their personal data (profile, complaints, payment history, etc.) from settings, receiving it in a structured, downloadable format within a reasonable timeframe
+Resident can request deletion of their account/personal data; the system either hard-deletes or appropriately anonymizes data not legally required to be retained (e.g., financial records may have retention requirements that are documented and explained to the resident)
+Consent for data collection/processing is logged at account creation with a timestamp and version of the consent terms shown
+Deletion/export requests and their fulfillment are themselves logged in the audit_log for compliance evidence
+Dependencies: RES-001 (Login), ADM-029 (Audit Log). Should be designed early given legal compliance risk, but can ship slightly after MVP launch if a documented manual fallback process exists in the interim.
+
+PLAT-008 — In-App Support/Helpdesk (Chat with Internal Support Team)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build a basic support channel allowing committee admins (and optionally residents) to reach the internal support team directly from within the dashboard/app, separate from the AI assistant, for issues the AI can't resolve.
+Acceptance Criteria
+Committee admin can open a support chat/ticket from within the dashboard, reaching the internal support team rather than the AI assistant
+Support conversations are tracked with basic status (open/resolved) visible to both the admin and the internal support team
+Feature is clearly distinguished from the AI assistant in the UI, to avoid resident/admin confusion about who they're talking to
+Internal team has a basic queue/inbox view to respond to incoming support requests across societies
+Dependencies: RES-001/ADM login flows. Independent feature, can ship post-MVP.
+
+PLAT-009 — Admin Impersonation/Support Tool (View-As-Society, with Logging)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build an internal tool allowing the Anthropic-internal/your internal support team to view the platform 'as' a given society for debugging/support purposes, with every impersonation session fully logged for accountability.
+Acceptance Criteria
+An internal Super Admin can initiate a 'view as society X' session, which scopes their dashboard view to that society's data exactly as a committee admin would see it
+Every impersonation session start/end is logged in `audit_log` with the internal user's identity, target society, and timestamp range
+Impersonation sessions are read-only by default unless an explicit elevated action is taken, which is separately and more prominently logged
+Society admins can see (e.g., in their own audit log view) if/when an internal team member accessed their society's data via impersonation, for transparency
+Dependencies: PLAT-004 (RBAC Middleware), ADM-029 (Audit Log).
+
+DOC-003 — Document Ingestion + Embedding Pipeline (Chunking + pgvector)
+  SHOULD-HAVE  
+Description / Build Prompt
+Build the backend pipeline that takes an uploaded society document (DOC-001), extracts text, chunks it appropriately, generates embeddings, and stores them in `document_embeddings` using the pgvector Postgres extension, enabling the RAG Q&A feature (RES-043).
+Acceptance Criteria
+On document upload, a background job extracts text (handling at minimum PDF and plain text), splits it into reasonably-sized overlapping chunks, and generates embeddings for each chunk
+Embeddings and chunk text are stored in `document_embeddings` with a reference back to the source `documents` row and society_id for tenant scoping
+pgvector extension is confirmed enabled on the target Postgres instance as a documented infrastructure prerequisite before this ships
+Re-uploading/replacing a document correctly invalidates/regenerates old embeddings rather than leaving stale chunks queryable
+Pipeline runs asynchronously and does not block the document upload UI
+Dependencies: DOC-001 (Document Repository Management), pgvector extension availability confirmed with hosting provider.
+
+SEC-001 — Security Guard App/Login (Lightweight)
+  NICE-TO-HAVE  
+Description / Build Prompt
+Build a minimal, simplified login and interface specifically for security staff, optimized for low tech literacy and the offline-tolerant gate logging use cases (visitor entry, delivery logging).
+Acceptance Criteria
+Security staff can log in via a simplified flow (e.g., phone OTP, but with a reduced/simplified UI compared to the resident app)
+Core screens are limited to what's needed for gate duties: scan/verify visitor codes, log deliveries, view recurring passes — no access to complaints, payments, or other resident features
+UI uses large tap targets, minimal text, and icon+label patterns consistent with low-literacy-friendly design principles
+App functions per the offline-tolerant requirements (PLAT-006) for core gate-logging actions
+Dependencies: RES-001 (Login infra, adapted), PLAT-004 (RBAC, for the security_staff role). Explicitly Phase 2, tied to Visitor & Gate Management features.
+
+Ticket ID	Title	Priority	Epic
+RES-001	Phone Number + OTP Login	Must-have	Onboarding & Identity
+RES-002	Flat/Unit Linking (Society, Block, Flat Selection)	Must-have	Onboarding & Identity
+RES-003	Owner vs Tenant Role Selection	Must-have	Onboarding & Identity
+RES-004	Multiple Family Members Under One Flat (Sub-Profiles)	Should-have	Onboarding & Identity
+RES-005	Profile Setup (Photo, Name, Emergency Contact, Vehicle Details)	Must-have	Onboarding & Identity
+RES-006	Move-Out / Move-In Flow	Should-have	Onboarding & Identity
+RES-010	Submit Complaint (Category Selection)	Must-have	Complaints / Maintenance Requests
+RES-011	Photo/Video Attachment to Complaint	Must-have	Complaints / Maintenance Requests
+RES-012	AI Auto-Categorization and Urgency Tagging	Should-have	Complaints / Maintenance Requests
+RES-013	Live Status Tracking (Submitted → Assigned → In Progress → Resolved → Closed)	Must-have	Complaints / Maintenance Requests
+RES-014	Assigned Vendor/Staff Name + ETA Visible to Resident	Should-have	Complaints / Maintenance Requests
+RES-015	Resident Confirmation of Resolution (Close-the-Loop Rating)	Must-have	Complaints / Maintenance Requests
+RES-016	Complaint History Log	Must-have	Complaints / Maintenance Requests
+RES-017	Escalation Path on SLA Breach	Should-have	Complaints / Maintenance Requests
+PAY-001	View Maintenance Dues (Current + Pending + Overdue)	Must-have	Payments
+PAY-002	One-Tap Payment via Razorpay (UPI, Cards, Netbanking)	Must-have	Payments
+PAY-003	Auto-Generated Digital Receipts	Must-have	Payments
+PAY-004	Payment History Ledger	Must-have	Payments
+PAY-005	Recurring Auto-Pay Setup	Nice-to-have	Payments
+PAY-006	Late Fee Calculation Display	Should-have	Payments
+PAY-007	Ad-Hoc Payments (Special Collections, Event Fees, Fines)	Should-have	Payments
+PAY-008	Downloadable Invoice (PDF)	Must-have	Payments
+PAY-009	Razorpay Business KYC/Activation Setup	Must-have	Payments
+PAY-010	Razorpay Webhook Handling (Source of Truth for Payment Confirmation)	Must-have	Payments
+PAY-011	Manual Payment Recording with Audit Log (Committee-side)	Must-have	Payments
+RES-020	Society-Wide Notices Feed	Must-have	Notices & Announcements (Resident-facing)
+RES-021	Read/Unread Tracking	Must-have	Notices & Announcements (Resident-facing)
+RES-022	Push Notification on New Notice	Must-have	Notices & Announcements (Resident-facing)
+RES-023	WhatsApp Delivery of Notices (Mirrored)	Must-have	Notices & Announcements (Resident-facing)
+RES-024	Notice Categories (Urgent, General, Event, Maintenance)	Must-have	Notices & Announcements (Resident-facing)
+RES-025	Acknowledgment Requirement for Critical Notices	Should-have	Notices & Announcements (Resident-facing)
+RES-026	Notification Preferences/Settings per Category	Should-have	Notices & Announcements (Resident-facing)
+RES-030	Society Event Calendar	Must-have	Events & Amenity Booking
+RES-031	RSVP to Events	Must-have	Events & Amenity Booking
+RES-032	Clubhouse/Amenity Booking (Hall, Gym Slot, Pool Slot, etc.)	Should-have	Events & Amenity Booking
+RES-033	Booking Conflict Prevention	Should-have	Events & Amenity Booking
+RES-034	Booking Payment (For Amenities With a Fee)	Should-have	Events & Amenity Booking
+RES-035	Cancel/Reschedule Booking	Should-have	Events & Amenity Booking
+AI-001	Claude API Integration & Backend Service Setup	Must-have	AI Assistant (Core Differentiator)
+RES-040	Conversational Chat Interface (Text Input)	Must-have	AI Assistant (Core Differentiator)
+RES-041	Answers FAQs (Maintenance Due, Gym Timing, Next Event, Complaint Status)	Must-have	AI Assistant (Core Differentiator)
+RES-042	Natural Language Complaint Filing (Intent Extraction → Structured Complaint)	Must-have	AI Assistant (Core Differentiator)
+RES-043	Society Document Q&A (RAG over Bye-Laws, Notices, MOM)	Should-have	AI Assistant (Core Differentiator)
+RES-044	Multilingual Support (Hindi, English, Regional Language Toggle)	Should-have	AI Assistant (Core Differentiator)
+RES-045	Voice Input (Phase 2)	Nice-to-have	AI Assistant (Core Differentiator)
+WA-005	WhatsApp-Based AI Assistant (Same Brain, via WhatsApp Number)	Must-have	AI Assistant (Core Differentiator)
+PLAT-001	Push Notification Service (FCM Integration)	Must-have	Notifications (Cross-Cutting)
+PLAT-002	SMS Fallback for Critical Alerts	Should-have	Notifications (Cross-Cutting)
+RES-026B	Notification Fan-Out Engine (Single Action → Push + WhatsApp + In-App)	Must-have	Notifications (Cross-Cutting)
+RES-050	Society Bye-Laws Repository (Resident View)	Should-have	Documents (Resident-facing)
+RES-051	NOC Request Flow	Should-have	Documents (Resident-facing)
+RES-052	Personal Document Vault	Nice-to-have	Documents (Resident-facing)
+RES-060	Pre-Approve Visitor Entry	Nice-to-have	Visitor & Gate Management (Phase 2)
+RES-061	QR Code/OTP-Based Gate Entry for Pre-Approved Guests	Nice-to-have	Visitor & Gate Management (Phase 2)
+RES-062	Delivery Notification (Parcel Arrival Alert)	Nice-to-have	Visitor & Gate Management (Phase 2)
+RES-063	Recurring Entry Pass (Maid, Driver, Cab)	Nice-to-have	Visitor & Gate Management (Phase 2)
+RES-064	Visitor Log History	Nice-to-have	Visitor & Gate Management (Phase 2)
+RES-070	Buy/Sell/Rent Listings Among Residents	Nice-to-have	Community / Marketplace (Phase 2)
+RES-071	Local Service Provider Directory with Ratings	Nice-to-have	Community / Marketplace (Phase 2)
+RES-072	Society-Level Classifieds/Announcements Board	Nice-to-have	Community / Marketplace (Phase 2)
+RES-073	Lost & Found	Nice-to-have	Community / Marketplace (Phase 2)
+ADM-001	Centralized Complaint Inbox (Filter by Status/Category/Block/Urgency)	Must-have	Committee: Complaint Management
+ADM-001B	Assign Complaint to Vendor/Staff Member	Must-have	Committee: Complaint Management
+ADM-001C	Internal Notes on Complaints	Should-have	Committee: Complaint Management
+ADM-001D	Bulk Status Updates	Should-have	Committee: Complaint Management
+ADM-006	Complaint Analytics (Common Issues, Resolution Time Trends)	Should-have	Committee: Complaint Management
+ADM-002	Master Resident Database (CRUD)	Must-have	Committee: Resident & Flat Management
+ADM-003	Bulk Import Residents (CSV Upload)	Must-have	Committee: Resident & Flat Management
+ADM-004	Flat-Wise Ownership/Tenancy Records	Must-have	Committee: Resident & Flat Management
+ADM-005	Resident Verification/Approval Queue	Must-have	Committee: Resident & Flat Management
+ADM-005B	Block/Tower Hierarchy Setup	Must-have	Committee: Resident & Flat Management
+ADM-008	Maintenance Billing Setup (Per-Flat / Per-Sqft / Flat-Rate)	Must-have	Committee: Financial Management
+ADM-009	Auto-Generate Monthly Invoices (Cron Job)	Must-have	Committee: Financial Management
+ADM-010	Payment Collection Dashboard (Paid/Pending/Overdue at a Glance)	Must-have	Committee: Financial Management
+ADM-014	Reminder Automation (Auto WhatsApp/Push for Due/Overdue Payments)	Should-have	Committee: Financial Management
+ADM-017	Expense Tracking (Vendor Payments, Utility Bills) — Phase 2	Nice-to-have	Committee: Financial Management
+ADM-018	Financial Reports (Collection %, Outstanding Dues, Income/Expense Summary)	Should-have	Committee: Financial Management
+ADM-012	Compose and Broadcast Notices (Targeted: All / Block / Specific Flats)	Must-have	Committee: Announcements & Notices
+ADM-012B	AI-Assisted Notice Drafting	Should-have	Committee: Announcements & Notices
+ADM-012C	Schedule Notices for Future Send	Should-have	Committee: Announcements & Notices
+ADM-013	Delivery Status Dashboard (Sent/Delivered/Read per Channel)	Should-have	Committee: Announcements & Notices
+ADM-015	Create/Manage Events	Must-have	Committee: Events & Amenities
+ADM-016	Configure Bookable Amenities (Capacity, Fee, Time Slots)	Should-have	Committee: Events & Amenities
+ADM-016B	View Booking Calendar	Should-have	Committee: Events & Amenities
+ADM-016C	Approve/Reject Bookings (If Required)	Nice-to-have	Committee: Events & Amenities
+ADM-019	Staff Directory (Security Guards, Housekeeping, Electricians on Contract)	Should-have	Committee: Staff & Vendor Management
+ADM-020	Vendor Directory with Ratings/History	Should-have	Committee: Staff & Vendor Management
+ADM-021	Assign Vendors to Complaint Categories (Default Routing)	Nice-to-have	Committee: Staff & Vendor Management
+ADM-024	AI-Generated Society Health Summary (Weekly Digest)	Nice-to-have	Committee: AI & Analytics
+ADM-025	Resident Sentiment Trend (from Complaint Tone / AI Chat Patterns)	Nice-to-have	Committee: AI & Analytics
+ADM-026	Meeting Summary Generation (Upload MOM Audio/Notes → AI Summary)	Nice-to-have	Committee: AI & Analytics
+ADM-027	Multilingual Notice Translation	Nice-to-have	Committee: AI & Analytics
+ADM-028	Committee Member Roles & Permission Levels (President, Secretary, Treasurer)	Must-have	Committee: Governance
+DOC-001	Document Repository Management (Bye-Laws, AGM Minutes)	Should-have	Committee: Governance
+ADM-022	NOC Request Approval Workflow	Should-have	Committee: Governance
+ADM-029	Audit Log (Who Changed What, When)	Must-have	Committee: Governance
+ADM-023	Exportable PDF/Excel Reports (Financial, Complaints, Occupancy) with Custom Date Range	Should-have	Committee: Reports
+WA-001	WhatsApp Business API Setup (Meta Cloud API)	Must-have	WhatsApp Integration (Cross-Cutting)
+WA-002	Template Message Approval Workflow	Must-have	WhatsApp Integration (Cross-Cutting)
+WA-003	Inbound WhatsApp Webhook Endpoint	Must-have	WhatsApp Integration (Cross-Cutting)
+WA-004	24-Hour Conversation Window Handling	Must-have	WhatsApp Integration (Cross-Cutting)
+WA-006	Two-Way Sync: WhatsApp Replies Create Complaints/Queries in App Backend	Must-have	WhatsApp Integration (Cross-Cutting)
+WA-008	Opt-in/Opt-out Management per Resident (Compliance)	Must-have	WhatsApp Integration (Cross-Cutting)
+PLAT-003	Multi-Tenancy Data Isolation (Row-Level Scoping by society_id)	Must-have	Platform-Wide / Cross-Cutting
+PLAT-004	Role-Based Access Control Middleware (Super Admin → Society Admin → Resident → Security Staff → Vendor)	Must-have	Platform-Wide / Cross-Cutting
+PLAT-005	Multi-Language UI Framework (Hindi/English Minimum)	Must-have	Platform-Wide / Cross-Cutting
+PLAT-006	Offline-Tolerant UI (Action Queueing for Security Guard App)	Should-have	Platform-Wide / Cross-Cutting
+PLAT-007	Data Export/Deletion (DPDP Act Compliance)	Must-have	Platform-Wide / Cross-Cutting
+PLAT-008	In-App Support/Helpdesk (Chat with Internal Support Team)	Nice-to-have	Platform-Wide / Cross-Cutting
+PLAT-009	Admin Impersonation/Support Tool (View-As-Society, with Logging)	Should-have	Platform-Wide / Cross-Cutting
+DOC-003	Document Ingestion + Embedding Pipeline (Chunking + pgvector)	Should-have	Platform-Wide / Cross-Cutting
+SEC-001	Security Guard App/Login (Lightweight)	Nice-to-have	Platform-Wide / Cross-Cutting

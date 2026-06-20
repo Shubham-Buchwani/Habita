@@ -1,0 +1,10 @@
+{
+  "name": "@societyos/config",
+  "version": "0.1.0",
+  "private": true,
+  "main": "eslint-preset.js",
+  "dependencies": {
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.2.1"
+  }
+}

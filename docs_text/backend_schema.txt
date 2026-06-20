@@ -1,0 +1,785 @@
+Backend Database Schema
+AI Society Assistant — PostgreSQL + Prisma Reference
+This document defines the complete relational schema for the AI Society Assistant platform. All tables use multi-tenancy via
+society_id foreign keys. Row-level security (RLS) should be enforced at the Postgres layer. Use pgvector extension for
+embeddings. ORM: Prisma. Payment data uses Razorpay. WhatsApp via Meta Cloud API.
+1. Core Entities
+1.1 societies
+Column
+Type
+Notes
+id
+UUID PK
+Primary key
+name
+TEXT NOT NULL
+e.g. 'Green Valley Phase 2'
+address
+TEXT
+Full address
+city
+TEXT
+City name for regional filtering
+total_flats
+INTEGER
+Count of all units
+subscription_plan
+TEXT
+free / starter / pro / enterprise
+billing_cycle
+TEXT
+monthly / quarterly / annual
+whatsapp_number
+TEXT
+Society's registered WA Business number
+created_at
+TIMESTAMPTZ
+DEFAULT now()
+updated_at
+TIMESTAMPTZ
+Auto-updated
+1.2 blocks
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+Tenant scoping
+name
+TEXT NOT NULL
+e.g. 'Tower A', 'Block C'
+floor_count
+INTEGER
+Optional, for display
+1.3 flats
+Column
+Type
+Notes
+id
+UUID PK
+block_id
+UUID FK → blocks
+society_id
+UUID FK → societies
+Denormalized for fast queries
+flat_number
+TEXT NOT NULL
+e.g. '101', 'A-302'
+flat_type
+TEXT
+1BHK / 2BHK / 3BHK / penthouse
+area_sqft
+NUMERIC
+For per-sqft billing model
+ownership_status
+TEXT
+owner_occupied / rented / vacant
+2. Users & Authentication
+2.1 users
+Column
+Type
+Notes
+id
+UUID PK
+Matches Supabase/Firebase Auth UID
+phone_number
+TEXT UNIQUE NOT NULL
+Primary identifier, E.164 format
+name
+TEXT
+Display name
+email
+TEXT
+Optional
+profile_photo_url
+TEXT
+S3/Supabase Storage URL
+language_preference
+TEXT
+en / hi / pa / mr — default en
+whatsapp_opted_in
+BOOLEAN
+Consent for WA notifications
+whatsapp_opt_in_at
+TIMESTAMPTZ
+Consent timestamp (DPDP compliance)
+created_at
+TIMESTAMPTZ
+DEFAULT now()
+2.2 flat_residents (junction — handles multi-resident flats)
+Column
+Type
+Notes
+id
+UUID PK
+flat_id
+UUID FK → flats
+user_id
+UUID FK → users
+society_id
+UUID FK → societies
+Denormalized for RLS
+relationship_type
+TEXT
+owner / tenant / family_member
+is_primary_contact
+BOOLEAN
+Receives billing/admin notices
+move_in_date
+DATE
+move_out_date
+DATE
+NULL = currently active
+approved_at
+TIMESTAMPTZ
+Committee approval timestamp
+approved_by
+UUID FK → users
+Committee member who approved
+2.3 committee_members
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+user_id
+UUID FK → users
+role_title
+TEXT
+President / Secretary / Treasurer / Member
+permissions
+JSONB
+e.g. {can_manage_billing: true, can_broadcast: true}
+term_start
+DATE
+term_end
+DATE
+NULL = active
+3. Complaints & Maintenance Requests
+3.1 complaints
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+Tenant scope
+flat_id
+UUID FK → flats
+Originating flat
+raised_by
+UUID FK → users
+category
+TEXT
+plumbing / electrical / lift / security / housekeeping / par
+description
+TEXT NOT NULL
+Free-text description
+photo_urls
+TEXT[]
+Array of S3/Storage URLs
+urgency
+TEXT
+low / medium / high / critical — AI-assigned
+status
+TEXT
+submitted / assigned / in_progress / resolved / closed
+assigned_to_vendor
+UUID FK → vendors
+Nullable
+assigned_to_staff
+UUID FK → staff
+Nullable
+assigned_at
+TIMESTAMPTZ
+sla_due_at
+TIMESTAMPTZ
+Auto-computed from urgency rules
+resolved_at
+TIMESTAMPTZ
+resident_confirmed_at
+TIMESTAMPTZ
+Resident tapped 'Mark Resolved'
+resident_rating
+SMALLINT
+1–5, nullable
+ai_summary
+TEXT
+AI-generated one-liner for committee dashboard
+created_at
+TIMESTAMPTZ
+DEFAULT now()
+3.2 complaint_updates (status history log)
+Column
+Type
+Notes
+id
+UUID PK
+complaint_id
+UUID FK → complaints
+updated_by
+UUID FK → users
+Committee member or system
+old_status
+TEXT
+new_status
+TEXT
+note
+TEXT
+Internal note (visible to committee only)
+created_at
+TIMESTAMPTZ
+3.3 vendors
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+name
+TEXT NOT NULL
+e.g. 'Ramesh Electricals'
+category
+TEXT
+plumbing / electrical / housekeeping / etc.
+phone_number
+TEXT
+avg_rating
+NUMERIC(3,2)
+Computed from complaint ratings
+is_active
+BOOLEAN
+DEFAULT true
+3.4 staff
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+name
+TEXT NOT NULL
+role
+TEXT
+security_guard / housekeeping / maintenance
+phone_number
+TEXT
+shift
+TEXT
+morning / afternoon / night
+is_active
+BOOLEAN
+DEFAULT true
+4. Payments & Billing
+4.1 billing_config
+Column
+Type
+Notes
+id
+UUID PK
+One row per society
+society_id
+UUID FK → societies UNIQUE
+billing_model
+TEXT
+flat_rate / per_sqft / per_flat_type
+rate_table
+JSONB
+e.g. {1BHK: 1500, 2BHK: 2500, 3BHK: 3500}
+due_day_of_month
+SMALLINT
+e.g. 5 = due on 5th of each month
+grace_period_days
+SMALLINT
+Days before late fee kicks in
+late_fee_type
+TEXT
+fixed / percentage
+late_fee_value
+NUMERIC
+Amount or % per month
+auto_reminder_days
+INTEGER[]
+e.g. [3, 1, 0, -3] days before/after due
+updated_at
+TIMESTAMPTZ
+4.2 invoices
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+flat_id
+UUID FK → flats
+billing_period
+TEXT
+e.g. '2024-06' (YYYY-MM)
+amount_due
+NUMERIC(10,2) NOT NULL
+late_fee_applied
+NUMERIC(10,2)
+DEFAULT 0
+total_due
+NUMERIC(10,2)
+amount_due + late_fee_applied
+due_date
+DATE NOT NULL
+status
+TEXT
+pending / paid / overdue / waived
+razorpay_order_id
+TEXT
+Created when payment initiated
+created_at
+TIMESTAMPTZ
+4.3 payments
+Column
+Type
+Notes
+id
+UUID PK
+invoice_id
+UUID FK → invoices
+society_id
+UUID FK → societies
+Denormalized
+flat_id
+UUID FK → flats
+Denormalized
+amount_paid
+NUMERIC(10,2) NOT NULL
+payment_method
+TEXT
+upi / card / netbanking / cash / cheque
+razorpay_payment_id
+TEXT UNIQUE
+NULL for manual entries
+razorpay_order_id
+TEXT
+status
+TEXT
+captured / failed / refunded
+payment_type
+TEXT
+online / manual
+recorded_by
+UUID FK → users
+For manual — committee member
+proof_url
+TEXT
+Photo of cash receipt or cheque (manual)
+idempotency_key
+TEXT UNIQUE
+Prevent double-charge
+paid_at
+TIMESTAMPTZ
+Webhook confirmed timestamp
+created_at
+TIMESTAMPTZ
+Critical: payment status must be set ONLY from Razorpay webhook — never from client callback. Store idempotency_key
+before initiating payment, check on webhook receipt.
+5. Notices & Announcements
+5.1 notices
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+title
+TEXT NOT NULL
+content
+TEXT NOT NULL
+Full notice body
+category
+TEXT
+urgent / general / event / maintenance / financial
+audience_type
+TEXT
+all / block / specific_flats
+audience_filter
+JSONB
+e.g. {block_ids: [...]} or {flat_ids: [...]}
+channels
+TEXT[]
+['app', 'whatsapp', 'push']
+requires_ack
+BOOLEAN
+If true, resident must tap 'Acknowledged'
+ai_generated
+BOOLEAN
+Was body drafted by AI?
+scheduled_at
+TIMESTAMPTZ
+NULL = send immediately
+sent_at
+TIMESTAMPTZ
+Actual send time
+created_by
+UUID FK → users
+Committee member
+created_at
+TIMESTAMPTZ
+5.2 notice_delivery_log
+Column
+Type
+Notes
+id
+UUID PK
+notice_id
+UUID FK → notices
+user_id
+UUID FK → users
+channel
+TEXT
+app / whatsapp / push
+status
+TEXT
+sent / delivered / read / failed
+ack_at
+TIMESTAMPTZ
+If requires_ack=true, when resident confirmed
+timestamp
+TIMESTAMPTZ
+6. Events & Amenity Bookings
+6.1 events
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+title
+TEXT NOT NULL
+description
+TEXT
+start_time
+TIMESTAMPTZ NOT NULL
+end_time
+TIMESTAMPTZ NOT NULL
+location
+TEXT
+e.g. 'Clubhouse Hall'
+max_attendees
+INTEGER
+NULL = unlimited
+created_by
+UUID FK → users
+6.2 event_rsvps
+Column
+Type
+Notes
+id
+UUID PK
+event_id
+UUID FK → events
+user_id
+UUID FK → users
+status
+TEXT
+going / not_going / maybe
+created_at
+TIMESTAMPTZ
+6.3 amenities
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+name
+TEXT NOT NULL
+Clubhouse / Gym / Pool / Terrace
+capacity
+INTEGER
+Max concurrent users
+fee_per_slot
+NUMERIC(8,2)
+0 = free
+slot_duration_mins
+INTEGER
+e.g. 60 = 1hr slots
+available_from
+TIME
+e.g. 06:00
+available_until
+TIME
+e.g. 22:00
+is_active
+BOOLEAN
+DEFAULT true
+6.4 amenity_bookings
+Column
+Type
+Notes
+id
+UUID PK
+amenity_id
+UUID FK → amenities
+flat_id
+UUID FK → flats
+user_id
+UUID FK → users
+Who booked
+slot_start
+TIMESTAMPTZ NOT NULL
+slot_end
+TIMESTAMPTZ NOT NULL
+payment_id
+UUID FK → payments
+NULL if free amenity
+status
+TEXT
+confirmed / cancelled / pending_payment
+created_at
+TIMESTAMPTZ
+7. AI Assistant & WhatsApp
+7.1 ai_conversations
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+user_id
+UUID FK → users
+channel
+TEXT
+app / whatsapp
+session_id
+TEXT
+Groups turns in one conversation
+role
+TEXT
+user / assistant
+message
+TEXT NOT NULL
+intent_detected
+TEXT
+faq / complaint / booking / document_query / other
+action_taken
+TEXT
+e.g. 'created_complaint:uuid'
+created_at
+TIMESTAMPTZ
+7.2 documents (society file uploads for RAG)
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+title
+TEXT NOT NULL
+e.g. 'Bye-Laws 2023'
+doc_type
+TEXT
+bye_law / mom / policy / notice_archive
+file_url
+TEXT NOT NULL
+S3/Supabase URL
+embedding_status
+TEXT
+pending / processing / done / failed
+uploaded_by
+UUID FK → users
+uploaded_at
+TIMESTAMPTZ
+7.3 document_embeddings (pgvector — enable extension first)
+Column
+Type
+Notes
+id
+UUID PK
+document_id
+UUID FK → documents
+society_id
+UUID FK → societies
+For fast tenant-scoped retrieval
+chunk_index
+INTEGER
+Order of chunk in document
+chunk_text
+TEXT NOT NULL
+Raw text of the chunk
+embedding
+vector(1536)
+OpenAI/Claude embedding; pgvector type
+metadata
+JSONB
+e.g. {page: 3, section: 'Rule 5'}
+SQL to enable: CREATE EXTENSION IF NOT EXISTS vector; — must be run before migration.
+7.4 whatsapp_message_log
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+user_id
+UUID FK → users
+NULL if number not yet registered
+wa_message_id
+TEXT
+Meta's message ID for dedup
+direction
+TEXT
+inbound / outbound
+message_type
+TEXT
+template / freeform / interactive
+template_name
+TEXT
+For outbound templates (Meta requires)
+content
+TEXT
+Message body
+status
+TEXT
+sent / delivered / read / failed
+timestamp
+TIMESTAMPTZ
+Note: Meta's 24-hour window rule — freeform outbound only within 24hrs of user-initiated message. Outside window: use
+pre-approved templates only. Track last_inbound_at per user to enforce this.
+8. Governance & Audit
+8.1 audit_log
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+actor_user_id
+UUID FK → users
+Who performed the action
+action
+TEXT NOT NULL
+e.g. 'payment.manual_record', 'notice.send'
+target_entity
+TEXT
+Table name: payments / complaints / users
+target_id
+UUID
+Row ID of affected record
+old_value
+JSONB
+Snapshot before change
+new_value
+JSONB
+Snapshot after change
+ip_address
+TEXT
+For security auditing
+timestamp
+TIMESTAMPTZ
+DEFAULT now()
+8.2 noc_requests (No Objection Certificate)
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+flat_id
+UUID FK → flats
+requested_by
+UUID FK → users
+purpose
+TEXT
+e.g. 'Bank loan', 'Sale', 'Renovation'
+status
+TEXT
+pending / approved / rejected
+approved_by
+UUID FK → users
+Committee member
+approved_at
+TIMESTAMPTZ
+document_url
+TEXT
+Signed NOC PDF URL
+created_at
+TIMESTAMPTZ
+9. Visitor Management (Phase 2)
+9.1 visitor_passes
+Column
+Type
+Notes
+id
+UUID PK
+society_id
+UUID FK → societies
+flat_id
+UUID FK → flats
+Host flat
+approved_by
+UUID FK → users
+Resident who pre-approved
+visitor_name
+TEXT NOT NULL
+visitor_phone
+TEXT
+purpose
+TEXT
+delivery / guest / service / cab
+entry_code
+TEXT
+OTP or QR payload
+valid_from
+TIMESTAMPTZ
+valid_until
+TIMESTAMPTZ
+entry_at
+TIMESTAMPTZ
+Logged by security on scan
+exit_at
+TIMESTAMPTZ
+status
+TEXT
+active / used / expired / cancelled
+created_at
+TIMESTAMPTZ
+10. Key Design Decisions & Setup Notes
+Multi-tenancy
+Row-level isolation via society_id on all tables. Enforce via Postgres RLS policies or NestJS middleware tenant guard. Do NOT
+mix tenant data — every query must include society_id filter.
+pgvector Setup
+Run: CREATE EXTENSION IF NOT EXISTS vector; before running Prisma migrations. Index embeddings: CREATE INDEX ON
+document_embeddings USING ivfflat (embedding vector_cosine_ops);
+Razorpay Webhooks
+Never trust client-side payment success. Webhook endpoint verifies Razorpay signature header, checks idempotency_key, then
+updates invoice status to 'paid'.
+WhatsApp Templates
+Submit templates to Meta Business Manager before launch. Approval takes 24–48 hrs. Required templates: payment_reminder,
+complaint_update, notice_broadcast, payment_receipt.
+DPDP Compliance
+Log whatsapp_opt_in_at on consent. Implement /api/v1/users/delete-data endpoint. Host in AWS ap-south-1 (Mumbai) or GCP
+asia-south1 for data localization.
+Flat Residents Junction
+Do NOT use a direct flat_id on users table. flat_residents handles: multiple residents per flat, owner + tenant coexistence,
+move-out history, approval workflow.
+Billing Auto-Generation
+BullMQ cron job on 1st of each month: iterate all active flats per society, compute amount via billing_config.rate_table, insert into
+invoices. Trigger payment reminder jobs.
+Soft Deletes
+Prefer is_active = false over hard deletes on vendors, staff, amenities. Hard delete only on explicit DPDP data erasure requests
+(log in audit_log).
+Schema version 1.0 — AI Society Assistant | All UUIDs use gen_random_uuid() as default | All TIMESTAMPTZ fields store UTC | Prisma migration
+files should be committed to /prisma/migrations/

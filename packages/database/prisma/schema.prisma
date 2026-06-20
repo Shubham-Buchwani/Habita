@@ -1,0 +1,693 @@
+// ============================================
+// SocietyOS — Complete Prisma Schema
+// ============================================
+// Based on: Backend Database Schema Document
+// Multi-tenancy via society_id on all tenant-scoped tables
+// pgvector extension for AI document embeddings
+// All UUIDs use gen_random_uuid() as default
+// All timestamps store UTC
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [vector, pgcrypto]
+}
+
+// ============================================
+// 1. CORE ENTITIES
+// ============================================
+
+model Society {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String
+  address          String?
+  city             String?
+  totalFlats       Int?     @map("total_flats")
+  subscriptionPlan String   @default("free") @map("subscription_plan") // free | starter | pro | enterprise
+  billingCycle     String   @default("monthly") @map("billing_cycle") // monthly | quarterly | annual
+  whatsappNumber   String?  @map("whatsapp_number")
+  logoUrl          String?  @map("logo_url")
+  qrToken          String?  @unique @map("qr_token") // For QR-code-based onboarding
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  blocks            Block[]
+  flats             Flat[]
+  users             FlatResident[]
+  committeeMembers  CommitteeMember[]
+  complaints        Complaint[]
+  vendors           Vendor[]
+  staff             Staff[]
+  billingConfig     BillingConfig?
+  invoices          Invoice[]
+  payments          Payment[]
+  notices           Notice[]
+  events            Event[]
+  amenities         Amenity[]
+  documents         Document[]
+  documentEmbeddings DocumentEmbedding[]
+  aiConversations   AiConversation[]
+  whatsappLogs      WhatsappMessageLog[]
+  auditLogs         AuditLog[]
+  nocRequests       NocRequest[]
+  visitorPasses     VisitorPass[]
+  communityPosts    CommunityPost[]
+
+  @@map("societies")
+}
+
+model Block {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId  String @map("society_id") @db.Uuid
+  name       String // e.g. 'Tower A', 'Block C'
+  floorCount Int?   @map("floor_count")
+
+  // Relations
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  flats   Flat[]
+
+  @@map("blocks")
+}
+
+model Flat {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  blockId         String  @map("block_id") @db.Uuid
+  societyId       String  @map("society_id") @db.Uuid // Denormalized for fast queries
+  flatNumber      String  @map("flat_number") // e.g. '101', 'A-302'
+  flatType        String? @map("flat_type") // 1BHK | 2BHK | 3BHK | penthouse
+  areaSqft        Decimal? @map("area_sqft") @db.Decimal(10, 2)
+  ownershipStatus String  @default("vacant") @map("ownership_status") // owner_occupied | rented | vacant
+
+  // Relations
+  block         Block          @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  society       Society        @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  residents     FlatResident[]
+  complaints    Complaint[]
+  invoices      Invoice[]
+  payments      Payment[]
+  amenityBookings AmenityBooking[]
+  nocRequests   NocRequest[]
+  visitorPasses VisitorPass[]
+
+  @@unique([societyId, blockId, flatNumber])
+  @@map("flats")
+}
+
+// ============================================
+// 2. USERS & AUTHENTICATION
+// ============================================
+
+model OtpVerification {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone     String   @map("phone_number")
+  code      String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([phone, code])
+  @@map("otp_verifications")
+}
+
+model RefreshToken {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  tokenHash   String   @unique @map("token_hash") // SHA-256 hash of the refresh token
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz
+  revoked     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model User {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phoneNumber        String?   @unique @map("phone_number") // E.164 format
+  name               String?
+  email              String?
+  profilePhotoUrl    String?   @map("profile_photo_url")
+  languagePreference String    @default("en") @map("language_preference") // en | hi | pa | mr
+  whatsappOptedIn    Boolean   @default(false) @map("whatsapp_opted_in")
+  whatsappOptInAt    DateTime? @map("whatsapp_opt_in_at") @db.Timestamptz
+  lastInboundWaAt    DateTime? @map("last_inbound_wa_at") @db.Timestamptz // For 24hr window tracking
+  fcmToken           String?   @map("fcm_token")
+  isActive           Boolean   @default(true) @map("is_active")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  flatResidencies    FlatResident[]
+  committeeRoles     CommitteeMember[]
+  raisedComplaints   Complaint[]       @relation("ComplaintRaisedBy")
+  complaintUpdates   ComplaintUpdate[]
+  approvedResidents  FlatResident[]    @relation("ApprovedBy")
+  eventRsvps         EventRsvp[]
+  amenityBookings    AmenityBooking[]
+  aiConversations    AiConversation[]
+  whatsappLogs       WhatsappMessageLog[]
+  auditLogs          AuditLog[]
+  nocRequests        NocRequest[]      @relation("NocRequestedBy")
+  nocApprovals       NocRequest[]      @relation("NocApprovedBy")
+  noticeSent         Notice[]          @relation("NoticeCreatedBy")
+  noticeDeliveries   NoticeDeliveryLog[]
+  eventsCreated      Event[]
+  documentsUploaded  Document[]
+  recordedPayments   Payment[]         @relation("RecordedBy")
+  visitorApprovals   VisitorPass[]
+  postsWritten       CommunityPost[]   @relation("PostsWritten")
+  commentsWritten    PostComment[]     @relation("CommentsWritten")
+
+  @@map("users")
+}
+
+model FlatResident {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flatId           String    @map("flat_id") @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  societyId        String    @map("society_id") @db.Uuid // Denormalized for RLS
+  relationshipType String    @map("relationship_type") // owner | tenant | family_member
+  isPrimaryContact Boolean   @default(false) @map("is_primary_contact")
+  moveInDate       DateTime? @map("move_in_date") @db.Date
+  moveOutDate      DateTime? @map("move_out_date") @db.Date // NULL = currently active
+  status           String    @default("pending") // pending | approved | rejected
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz
+  approvedBy       String?   @map("approved_by") @db.Uuid
+
+  // Relations
+  flat       Flat    @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  society    Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  approver   User?   @relation("ApprovedBy", fields: [approvedBy], references: [id])
+
+  @@map("flat_residents")
+}
+
+model CommitteeMember {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId   String    @map("society_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  roleTitle   String    @map("role_title") // President | Secretary | Treasurer | Member
+  permissions Json      @default("{}") @db.JsonB // e.g. {can_manage_billing: true}
+  termStart   DateTime? @map("term_start") @db.Date
+  termEnd     DateTime? @map("term_end") @db.Date // NULL = active
+
+  // Relations
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([societyId, userId])
+  @@map("committee_members")
+}
+
+// ============================================
+// 3. COMPLAINTS & MAINTENANCE REQUESTS
+// ============================================
+
+model Complaint {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId           String    @map("society_id") @db.Uuid
+  flatId              String    @map("flat_id") @db.Uuid
+  raisedBy            String    @map("raised_by") @db.Uuid
+  ticketNumber        String    @unique @map("ticket_number") // e.g. SOC-2026-00123
+  category            String    // plumbing | electrical | lift | security | housekeeping | parking | other
+  description         String
+  photoUrls           String[]  @map("photo_urls")
+  urgency             String    @default("medium") // low | medium | high | critical
+  status              String    @default("submitted") // submitted | assigned | in_progress | resolved | closed
+  assignedToVendorId  String?   @map("assigned_to_vendor") @db.Uuid
+  assignedToStaffId   String?   @map("assigned_to_staff") @db.Uuid
+  assignedAt          DateTime? @map("assigned_at") @db.Timestamptz
+  eta                 DateTime? @db.Timestamptz
+  slaDueAt            DateTime? @map("sla_due_at") @db.Timestamptz
+  resolvedAt          DateTime? @map("resolved_at") @db.Timestamptz
+  residentConfirmedAt DateTime? @map("resident_confirmed_at") @db.Timestamptz
+  residentRating      Int?      @map("resident_rating") @db.SmallInt // 1-5
+  residentFeedback    String?   @map("resident_feedback")
+  aiSummary           String?   @map("ai_summary") // AI-generated one-liner
+  channel             String    @default("app") // app | whatsapp
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  society        Society          @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  flat           Flat             @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  raisedByUser   User             @relation("ComplaintRaisedBy", fields: [raisedBy], references: [id])
+  assignedVendor Vendor?          @relation(fields: [assignedToVendorId], references: [id])
+  assignedStaff  Staff?           @relation(fields: [assignedToStaffId], references: [id])
+  updates        ComplaintUpdate[]
+
+  @@index([societyId, status])
+  @@index([societyId, flatId])
+  @@map("complaints")
+}
+
+model ComplaintUpdate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  complaintId String   @map("complaint_id") @db.Uuid
+  updatedBy   String   @map("updated_by") @db.Uuid
+  oldStatus   String?  @map("old_status")
+  newStatus   String?  @map("new_status")
+  note        String?  // Internal note (committee-only)
+  isInternal  Boolean  @default(false) @map("is_internal")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  complaint Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  updater   User      @relation(fields: [updatedBy], references: [id])
+
+  @@map("complaint_updates")
+}
+
+model Vendor {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId   String  @map("society_id") @db.Uuid
+  name        String
+  category    String  // plumbing | electrical | housekeeping | etc.
+  phoneNumber String? @map("phone_number")
+  avgRating   Decimal? @map("avg_rating") @db.Decimal(3, 2)
+  isActive    Boolean @default(true) @map("is_active")
+
+  // Relations
+  society    Society     @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  complaints Complaint[]
+
+  @@map("vendors")
+}
+
+model Staff {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId   String  @map("society_id") @db.Uuid
+  name        String
+  role        String  // security_guard | housekeeping | maintenance
+  phoneNumber String? @map("phone_number")
+  shift       String? // morning | afternoon | night
+  isActive    Boolean @default(true) @map("is_active")
+
+  // Relations
+  society    Society     @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  complaints Complaint[]
+
+  @@map("staff")
+}
+
+// ============================================
+// 4. PAYMENTS & BILLING
+// ============================================
+
+model BillingConfig {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId        String   @unique @map("society_id") @db.Uuid
+  billingModel     String   @map("billing_model") // flat_rate | per_sqft | per_flat_type
+  rateTable        Json     @map("rate_table") @db.JsonB // e.g. {"1BHK": 1500, "2BHK": 2500}
+  dueDay           Int      @map("due_day_of_month") @db.SmallInt // e.g. 5
+  gracePeriodDays  Int      @default(0) @map("grace_period_days") @db.SmallInt
+  lateFeeType      String?  @map("late_fee_type") // fixed | percentage
+  lateFeeValue     Decimal? @map("late_fee_value") @db.Decimal(10, 2)
+  autoReminderDays Int[]    @map("auto_reminder_days") // e.g. [3, 1, 0, -3]
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+
+  @@map("billing_config")
+}
+
+model Invoice {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId       String    @map("society_id") @db.Uuid
+  flatId          String    @map("flat_id") @db.Uuid
+  billingPeriod   String    @map("billing_period") // e.g. '2024-06' (YYYY-MM)
+  description     String?   // For ad-hoc invoices
+  amountDue       Decimal   @map("amount_due") @db.Decimal(10, 2)
+  lateFeeApplied  Decimal   @default(0) @map("late_fee_applied") @db.Decimal(10, 2)
+  totalDue        Decimal   @map("total_due") @db.Decimal(10, 2) // amount_due + late_fee
+  dueDate         DateTime  @map("due_date") @db.Date
+  status          String    @default("pending") // pending | paid | overdue | waived
+  invoiceType     String    @default("maintenance") @map("invoice_type") // maintenance | adhoc
+  razorpayOrderId String?   @map("razorpay_order_id")
+  receiptUrl      String?   @map("receipt_url")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  society  Society   @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  flat     Flat      @relation(fields: [flatId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@unique([societyId, flatId, billingPeriod, invoiceType])
+  @@index([societyId, status])
+  @@map("invoices")
+}
+
+model Payment {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId        String    @map("invoice_id") @db.Uuid
+  societyId        String    @map("society_id") @db.Uuid // Denormalized
+  flatId           String    @map("flat_id") @db.Uuid // Denormalized
+  amountPaid       Decimal   @map("amount_paid") @db.Decimal(10, 2)
+  paymentMethod    String    @map("payment_method") // upi | card | netbanking | cash | cheque
+  razorpayPaymentId String?  @unique @map("razorpay_payment_id")
+  razorpayOrderId  String?   @map("razorpay_order_id")
+  status           String    @default("pending") // pending | captured | failed | refunded
+  paymentType      String    @map("payment_type") // online | manual
+  recordedBy       String?   @map("recorded_by") @db.Uuid // For manual payments
+  proofUrl         String?   @map("proof_url") // Photo of receipt/cheque
+  idempotencyKey   String    @unique @map("idempotency_key")
+  paidAt           DateTime? @map("paid_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  invoice        Invoice         @relation(fields: [invoiceId], references: [id])
+  society        Society         @relation(fields: [societyId], references: [id])
+  flat           Flat            @relation(fields: [flatId], references: [id])
+  recorder       User?           @relation("RecordedBy", fields: [recordedBy], references: [id])
+  amenityBooking AmenityBooking?
+
+  @@index([societyId])
+  @@map("payments")
+}
+
+// ============================================
+// 5. NOTICES & ANNOUNCEMENTS
+// ============================================
+
+model Notice {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId     String    @map("society_id") @db.Uuid
+  title         String
+  content       String
+  category      String    // urgent | general | event | maintenance | financial
+  audienceType  String    @map("audience_type") // all | block | specific_flats
+  audienceFilter Json?    @map("audience_filter") @db.JsonB // e.g. {block_ids: [...]}
+  channels      String[]  // ['app', 'whatsapp', 'push']
+  requiresAck   Boolean   @default(false) @map("requires_ack")
+  aiGenerated   Boolean   @default(false) @map("ai_generated")
+  scheduledAt   DateTime? @map("scheduled_at") @db.Timestamptz
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz
+  createdBy     String    @map("created_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  society      Society             @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  creator      User                @relation("NoticeCreatedBy", fields: [createdBy], references: [id])
+  deliveryLogs NoticeDeliveryLog[]
+
+  @@index([societyId, category])
+  @@map("notices")
+}
+
+model NoticeDeliveryLog {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  noticeId  String    @map("notice_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  channel   String    // app | whatsapp | push
+  status    String    @default("sent") // sent | delivered | read | failed
+  ackAt     DateTime? @map("ack_at") @db.Timestamptz
+  timestamp DateTime  @default(now()) @db.Timestamptz
+
+  // Relations
+  notice Notice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([noticeId, userId, channel])
+  @@map("notice_delivery_log")
+}
+
+// ============================================
+// 6. EVENTS & AMENITY BOOKINGS
+// ============================================
+
+model Event {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId    String   @map("society_id") @db.Uuid
+  title        String
+  description  String?
+  startTime    DateTime @map("start_time") @db.Timestamptz
+  endTime      DateTime @map("end_time") @db.Timestamptz
+  location     String?
+  maxAttendees Int?     @map("max_attendees")
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  society Society     @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  creator User        @relation(fields: [createdBy], references: [id])
+  rsvps   EventRsvp[]
+
+  @@index([societyId, startTime])
+  @@map("events")
+}
+
+model EventRsvp {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  status    String   // going | not_going | maybe
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+  @@map("event_rsvps")
+}
+
+model Amenity {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId       String  @map("society_id") @db.Uuid
+  name            String  // Clubhouse | Gym | Pool | Terrace
+  capacity        Int?
+  feePerSlot      Decimal @default(0) @map("fee_per_slot") @db.Decimal(8, 2)
+  slotDurationMins Int    @map("slot_duration_mins") // e.g. 60
+  availableFrom   String  @map("available_from") // e.g. '06:00'
+  availableUntil  String  @map("available_until") // e.g. '22:00'
+  requiresApproval Boolean @default(false) @map("requires_approval")
+  isActive        Boolean @default(true) @map("is_active")
+
+  // Relations
+  society  Society          @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  bookings AmenityBooking[]
+
+  @@map("amenities")
+}
+
+model AmenityBooking {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  amenityId String   @map("amenity_id") @db.Uuid
+  flatId    String   @map("flat_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  slotStart DateTime @map("slot_start") @db.Timestamptz
+  slotEnd   DateTime @map("slot_end") @db.Timestamptz
+  paymentId String?  @unique @map("payment_id") @db.Uuid
+  status    String   @default("confirmed") // confirmed | cancelled | pending_payment
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  amenity Amenity  @relation(fields: [amenityId], references: [id])
+  flat    Flat     @relation(fields: [flatId], references: [id])
+  user    User     @relation(fields: [userId], references: [id])
+  payment Payment? @relation(fields: [paymentId], references: [id])
+
+  @@index([amenityId, slotStart, slotEnd])
+  @@map("amenity_bookings")
+}
+
+// ============================================
+// 7. AI ASSISTANT & WHATSAPP
+// ============================================
+
+model AiConversation {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId      String    @map("society_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  channel        String    // app | whatsapp
+  sessionId      String    @map("session_id")
+  role           String    // user | assistant
+  message        String
+  intentDetected String?   @map("intent_detected") // faq | complaint | booking | document_query | other
+  actionTaken    String?   @map("action_taken") // e.g. 'created_complaint:uuid'
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([societyId, userId, sessionId])
+  @@map("ai_conversations")
+}
+
+model Document {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId       String   @map("society_id") @db.Uuid
+  title           String
+  docType         String   @map("doc_type") // bye_law | mom | policy | notice_archive
+  fileUrl         String   @map("file_url")
+  embeddingStatus String   @default("pending") @map("embedding_status") // pending | processing | done | failed
+  uploadedBy      String   @map("uploaded_by") @db.Uuid
+  uploadedAt      DateTime @default(now()) @map("uploaded_at") @db.Timestamptz
+
+  // Relations
+  society    Society             @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  uploader   User                @relation(fields: [uploadedBy], references: [id])
+  embeddings DocumentEmbedding[]
+
+  @@map("documents")
+}
+
+model DocumentEmbedding {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  documentId  String @map("document_id") @db.Uuid
+  societyId   String @map("society_id") @db.Uuid // For fast tenant-scoped retrieval
+  chunkIndex  Int    @map("chunk_index")
+  chunkText   String @map("chunk_text")
+  embedding   Unsupported("vector(1536)")
+  metadata    Json?  @db.JsonB // e.g. {page: 3, section: 'Rule 5'}
+
+  // Relations
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  society  Society  @relation(fields: [societyId], references: [id], onDelete: Cascade)
+
+  @@index([societyId])
+  @@map("document_embeddings")
+}
+
+model WhatsappMessageLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId    String   @map("society_id") @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid // NULL if unregistered
+  waMessageId  String?  @map("wa_message_id") // Meta's message ID
+  direction    String   // inbound | outbound
+  messageType  String   @map("message_type") // template | freeform | interactive
+  templateName String?  @map("template_name")
+  content      String?
+  status       String   @default("sent") // sent | delivered | read | failed
+  timestamp    DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@map("whatsapp_message_log")
+}
+
+// ============================================
+// 8. GOVERNANCE & AUDIT
+// ============================================
+
+model AuditLog {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId     String   @map("society_id") @db.Uuid
+  actorUserId   String   @map("actor_user_id") @db.Uuid
+  action        String   // e.g. 'payment.manual_record', 'notice.send'
+  targetEntity  String?  @map("target_entity") // Table name
+  targetId      String?  @map("target_id") @db.Uuid
+  oldValue      Json?    @map("old_value") @db.JsonB
+  newValue      Json?    @map("new_value") @db.JsonB
+  ipAddress     String?  @map("ip_address")
+  timestamp     DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  actor   User    @relation(fields: [actorUserId], references: [id])
+
+  @@index([societyId, timestamp])
+  @@map("audit_log")
+}
+
+model NocRequest {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId   String    @map("society_id") @db.Uuid
+  flatId      String    @map("flat_id") @db.Uuid
+  requestedBy String    @map("requested_by") @db.Uuid
+  purpose     String    // e.g. 'Bank loan', 'Sale', 'Renovation'
+  status      String    @default("pending") // pending | approved | rejected
+  approvedBy  String?   @map("approved_by") @db.Uuid
+  approvedAt  DateTime? @map("approved_at") @db.Timestamptz
+  documentUrl String?   @map("document_url")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  society   Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  flat      Flat    @relation(fields: [flatId], references: [id])
+  requester User    @relation("NocRequestedBy", fields: [requestedBy], references: [id])
+  approver  User?   @relation("NocApprovedBy", fields: [approvedBy], references: [id])
+
+  @@map("noc_requests")
+}
+
+// ============================================
+// 9. VISITOR MANAGEMENT (Phase 2)
+// ============================================
+
+model VisitorPass {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId    String    @map("society_id") @db.Uuid
+  flatId       String    @map("flat_id") @db.Uuid
+  approvedBy   String    @map("approved_by") @db.Uuid // Resident who pre-approved
+  visitorName  String    @map("visitor_name")
+  visitorPhone String?   @map("visitor_phone")
+  purpose      String    // delivery | guest | service | cab
+  entryCode    String?   @map("entry_code") // OTP or QR payload
+  validFrom    DateTime  @map("valid_from") @db.Timestamptz
+  validUntil   DateTime  @map("valid_until") @db.Timestamptz
+  entryAt      DateTime? @map("entry_at") @db.Timestamptz
+  exitAt       DateTime? @map("exit_at") @db.Timestamptz
+  status       String    @default("active") // active | used | expired | cancelled
+  isRecurring  Boolean   @default(false) @map("is_recurring")
+  recurringSchedule Json? @map("recurring_schedule") @db.JsonB // e.g. {days: ['mon','tue'], time: '08:00-10:00'}
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  society  Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  flat     Flat    @relation(fields: [flatId], references: [id])
+  approver User    @relation(fields: [approvedBy], references: [id])
+
+  @@map("visitor_passes")
+}
+
+// ============================================
+// 10. COMMUNITY FEED (SOCIAL)
+// ============================================
+
+model CommunityPost {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId   String   @map("society_id") @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  content     String
+  imageUrls   String[] @map("image_urls")
+  category    String   @default("general") // general | recommendation | marketplace | alert
+  likesCount  Int      @default(0) @map("likes_count")
+  isPinned    Boolean  @default(false) @map("is_pinned")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  society     Society       @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  author      User          @relation("PostsWritten", fields: [authorId], references: [id], onDelete: Cascade)
+  comments    PostComment[]
+
+  @@index([societyId, createdAt(sort: Desc)])
+  @@map("community_posts")
+}
+
+model PostComment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId      String   @map("post_id") @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  content     String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  post        CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author      User          @relation("CommentsWritten", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt(sort: Asc)])
+  @@map("post_comments")
+}

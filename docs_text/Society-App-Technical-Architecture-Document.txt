@@ -1,0 +1,1266 @@
+Technical Architecture Document
+Society Management App
+An AI-native operating system for housing society management —
+resident app, committee dashboard, and WhatsApp integration.
+Prepared as:
+Technical Architecture Document (TAD)
+Audience:
+Founding engineer(s) / technical co-founder starting build
+Scope:
+Tech stack & reasoning, project structure, full database schema,
+environment & configuration notes
+Companion to:
+Product Requirements Doc, App Flow Map, UI/UX Brief,
+Implementation Plan
+This document defines how the product described in the PRD gets built: the concrete technology choices and
+why each was made, the repository layout your team will work in from day one, the complete relational schema
+with every table and field explained in plain English, and the environment variables and configuration decisions
+that need to be locked before the first line of infrastructure code is written.
+Technical Architecture Document — Society Management App
+Page 2
+Table of Contents
+1.
+Recommended Tech Stack & Reasoning
+2.
+Project File & Folder Structure
+3.
+Complete Database Schema
+4.
+Environment Variables & Configuration
+5.
+Architectural Decisions & Notes Before You Start
+1. Recommended Tech Stack & Reasoning
+The stack below is chosen for a small team (1-4 engineers) that needs to ship an MVP in roughly 4 months, then
+scale to dozens or hundreds of societies without a rewrite. The guiding principle is boring, proven technology
+where money and personal data are involved (financial layer, auth, database), and slightly more
+opinionated/modern choices where iteration speed matters most (frontend, AI layer).
+Technical Architecture Document — Society Management App
+Page 3
+1.1 Stack at a Glance
+Layer
+Technology
+Why
+Resident Mobile
+App
+React Native (Expo)
+One codebase for iOS + Android; Expo's managed workflow
+removes native build pain for a small team and supports OTA
+updates for fast bug fixes post-launch.
+Committee Web
+Dashboard
+Next.js 14 (App
+Router)
+Server-rendered for fast first load on data-heavy admin screens;
+file-based routing keeps the dashboard's many screens
+organized; same React mental model as the mobile app, so the
+team shares knowledge across both.
+Backend API
+Node.js + NestJS
+Opinionated module/controller/service structure prevents
+"spaghetti Express" as the codebase grows across complaints,
+payments, notices, and AI modules; first-class TypeScript and
+dependency injection make it easy to onboard new engineers
+later.
+Database
+PostgreSQL 16
+Strong relational integrity is non-negotiable for financial data
+(invoices, payments); native support for the pgvector extension
+means you don't need a separate vector database for the AI/RAG
+layer.
+ORM
+Prisma
+Type-safe queries that match the NestJS/TypeScript stack
+end-to-end; built-in migration tooling keeps schema changes
+auditable as the product evolves.
+Auth
+Supabase Auth
+Phone + OTP out of the box, which is the primary login method for
+residents; avoids building SMS-OTP infrastructure from scratch.
+File Storage
+Supabase Storage
+(S3-compatible)
+Stores complaint photos/videos and society documents;
+S3-compatible API means a future migration to raw AWS S3 is a
+config change, not a rewrite.
+Payments
+Razorpay
+Best-in-class UPI support for the Indian market, plus
+subscription/recurring billing APIs needed for auto-pay
+maintenance dues.
+WhatsApp
+Meta WhatsApp
+Business Cloud API
+The only officially sanctioned integration path; unofficial libraries
+risk an account ban, which would be catastrophic for a product
+whose differentiator is WhatsApp-native communication.
+AI / LLM
+Claude API
+(Anthropic)
+Strong instruction-following for grounded, RAG-based answers
+and reliable structured-data extraction (e.g., turning "my tap is
+leaking" into a structured complaint record).
+Push Notifications
+Firebase Cloud
+Messaging
+Free, cross-platform, and the de facto standard for React Native
+push delivery.
+Background Jobs
+BullMQ (Redis-backed)
+Needed for recurring monthly invoice generation, scheduled
+payment reminders, and queueing outbound WhatsApp
+messages without blocking API requests.
+Hosting
+Railway/Render (API)
++ Vercel (dashboard)
+Minimal DevOps overhead for an early-stage team; both support
+easy migration to AWS/GCP once usage justifies the operational
+complexity.
+Technical Architecture Document — Society Management App
+Page 4
+Layer
+Technology
+Why
+Monitoring
+Sentry + PostHog
+Error tracking plus product analytics — critical given that resident
+adoption, not technical capability, is this product's biggest risk.
+1.2 Key Decisions Explained
+Why NestJS over a plain Express/Fastify backend
+This product has at least seven distinct domains (auth, complaints, payments, notices, events, AI, governance) that
+all need to coexist in one backend and eventually be split into background workers. NestJS's module system maps
+directly onto this: each domain becomes a module with its own controller, service, and DTOs. This structure pays
+for itself the moment a second engineer joins, because there is one obvious place for every new feature to live.
+Why PostgreSQL + pgvector instead of a dedicated vector database
+The AI assistant's RAG layer (society bye-laws, notices, meeting minutes) will operate at a scale of, at most, a few
+thousand documents per society across a few hundred societies in year one — well within what pgvector handles
+comfortably. Keeping embeddings in the same database as the relational data avoids a second system to operate,
+secure, and back up, and lets you join vector search results directly against society/tenant scoping in a single
+query.
+Why Razorpay specifically
+Maintenance payments are dominated by UPI in the Indian residential context, and Razorpay's UPI AutoPay and
+subscription APIs map directly onto the "recurring auto-pay" requirement in the PRD. Critically, treat the Razorpay
+webhook as the only source of truth for payment confirmation — never mark an invoice paid from a client-side
+success callback alone, since that callback can be interrupted (app closed, network drop) even after money has
+moved.
+Why the official Meta WhatsApp Cloud API only
+Unofficial WhatsApp libraries (browser automation or reverse-engineered protocols) violate Meta's terms of service
+and carry a real risk of the number being banned with no appeal. Since WhatsApp is positioned as a core
+differentiator rather than a nice-to-have, that risk is unacceptable. The trade-off is process, not technology: you
+must register a WhatsApp Business Account and get message templates pre-approved by Meta, which takes real
+lead time.
+DEPENDENCY TO PLAN AROUND
+Meta template approval can take 24-48 hours per template, and WhatsApp only allows free-form replies
+within a 24-hour window after the resident messages first. Start the Meta Business verification and
+template submission process in Week 1 of the project, in parallel with engineering setup — it is the single
+most common launch-delaying dependency on this stack.
+Technical Architecture Document — Society Management App
+Page 5
+Why Expo for the resident app instead of bare React Native
+Expo's managed workflow means the team is not maintaining Xcode/Android Studio native build configuration by
+hand, and Expo's OTA (over-the-air) updates let you ship JS-level bug fixes to residents without going through app
+store review — valuable for a product whose first version will need rapid iteration during pilot. The one trade-off: if a
+future feature needs a native module with no Expo equivalent, you may need to "eject" to bare workflow for that
+module specifically. This is unlikely to be needed for anything in the MVP or Phase 2 scope.
+Why Supabase for Auth and Storage rather than rolling your own
+Phone-number-and-OTP login is deceptively complex to build correctly (rate limiting, SMS provider failover, OTP
+expiry, replay protection). Supabase Auth handles this out of the box and integrates cleanly with Postgres row-level
+security if you choose to use RLS for tenant isolation later. Using the same vendor for Storage keeps the number of
+third-party accounts and billing relationships small during the MVP phase.
+2. Project File & Folder Structure
+This is structured as a monorepo with three deployable apps (backend API, committee dashboard, resident mobile
+app) and shared packages between them. A monorepo is recommended here specifically because the backend,
+dashboard, and mobile app will all reference the same API types and Prisma-generated types — duplicating those
+across separate repos is a recurring source of bugs as the schema evolves.
+2.1 Top-Level Layout
+society-app/
+├── apps/
+│   ├── api/                  # NestJS backend (see 2.2)
+│   ├── dashboard/             # Next.js committee web dashboard (see 2.3)
+│   └── mobile/                 # React Native (Expo) resident app (see 2.4)
+├── packages/
+│   ├── database/                # Prisma schema + generated client (shared)
+│   │   ├── prisma/
+│   │   │   ├── schema.prisma
+│   │   │   └── migrations/
+│   │   └── index.ts
+│   ├── shared-types/            # DTOs / API response types shared FE <-> BE
+│   ├── ui-tokens/                # Design tokens (colors, spacing, type scale)
+│   └── config/                   # Shared eslint/tsconfig/prettier configs
+├── infra/
+│   ├── docker-compose.yml        # Local Postgres + Redis for dev
+│   └── scripts/                  # DB seed scripts, one-off migration helpers
+├── .github/
+│   └── workflows/                # CI: lint, test, build per app
+├── .env.example                  # Documents every required env var (see Section 4)
+├── turbo.json                    # Turborepo task pipeline config
+├── package.json                  # Root workspace config
+└── README.md
+Technical Architecture Document — Society Management App
+Page 6
+2.2 Backend API (apps/api) — NestJS
+Organized by domain module, mirroring the feature list in the PRD. Each module is self-contained: its own
+controller (HTTP routes), service (business logic), DTOs (request/response shapes), and module file (wiring). This
+is the structure that scales cleanly as more engineers join — a new feature almost always means a new folder, not
+edits scattered across existing files.
+apps/api/src/
+├── main.ts                        # App bootstrap
+├── app.module.ts                  # Root module, imports all domain modules
+├── common/
+│   ├── decorators/                 # @CurrentUser(), @TenantId(), etc.
+│   ├── filters/                     # Global exception filter -> clean error responses
+│   ├── guards/                       # RolesGuard, TenantScopeGuard
+│   ├── interceptors/                 # Logging, response transform
+│   └── pipes/                         # Validation pipes
+├── config/
+│   ├── configuration.ts              # Typed config loader (reads process.env)
+│   └── validation.schema.ts          # Joi/Zod schema -> fail fast on missing env vars
+├── modules/
+│   ├── auth/                          # OTP request/verify, JWT issuing, refresh
+│   ├── societies/                     # Society, block, flat CRUD (admin + super admin)
+│   ├── users/                         # User + flat_residents management
+│   ├── complaints/                    # Complaint CRUD, status transitions, SLA jobs
+│   ├── vendors/                       # Vendor directory, assignment
+│   ├── billing/                       # billing_config, invoice generation cron
+│   ├── payments/                      # Razorpay checkout + webhook handler
+│   ├── notices/                       # Notice composer, multi-channel fan-out
+│   ├── events/                        # Events + RSVPs
+│   ├── amenities/                     # Amenities + booking + slot conflict checks
+│   ├── documents/                     # Document upload, bye-laws/MOM archive
+│   ├── ai/
+│   │   ├── ingestion/                  # Chunking + embedding pipeline
+│   │   ├── rag/                        # Retrieval + grounded answer generation
+│   │   ├── intent/                     # Intent classification (FAQ/complaint/booking)
+│   │   └── drafting/                   # AI notice drafting for committee
+│   ├── whatsapp/
+│   │   ├── webhook/                    # Inbound message webhook + routing
+│   │   ├── templates/                  # Template registry + Meta submission tracking
+│   │   └── sender/                     # Outbound message queue (BullMQ)
+│   ├── notifications/                 # Push (FCM) + notification preferences
+│   ├── governance/                    # Committee roles, NOC requests, audit log
+│   └── reports/                       # PDF/Excel export generation
+├── jobs/
+│   ├── invoice-generation.job.ts      # Monthly cron, creates invoices
+│   ├── payment-reminder.job.ts        # Scheduled WhatsApp/push reminders
+│   └── sla-breach-check.job.ts        # Escalates overdue complaints to committee
+└── database/
+    └── prisma.service.ts              # Injectable Prisma client wrapper
+ 
+apps/api/test/
+├── unit/                              # Per-module unit tests
+└── e2e/                                # Full request/response flow tests
+Technical Architecture Document — Society Management App
+Page 7
+2.3 Committee Dashboard (apps/dashboard) — Next.js
+apps/dashboard/src/
+├── app/
+│   ├── (auth)/login/                  # Committee login page
+│   ├── (dashboard)/
+│   │   ├── layout.tsx                  # Sidebar nav + auth guard
+│   │   ├── overview/                   # Home: collection %, open complaints, activity
+│   │   ├── complaints/
+│   │   │   ├── page.tsx                 # Inbox (table/kanban toggle)
+│   │   │   └── [id]/page.tsx            # Single complaint detail + assignment
+│   │   ├── residents/                  # Resident directory + CSV bulk import
+│   │   ├── billing/
+│   │   │   ├── config/page.tsx          # Billing model setup (one-time)
+│   │   │   └── collections/page.tsx     # Paid/pending/overdue dashboard
+│   │   ├── notices/
+│   │   │   ├── page.tsx                 # Notice list + delivery status
+│   │   │   └── new/page.tsx             # Composer (incl. "Draft with AI")
+│   │   ├── events/                      # Event + amenity management
+│   │   ├── reports/                     # Exportable PDF/Excel reports
+│   │   └── settings/
+│   │       ├── roles/                    # Committee member roles + permissions
+│   │       └── society-profile/
+│   └── api/                            # Next.js route handlers (signed URLs)
+├── components/
+│   ├── ui/                              # Buttons, tables, modals (primitives)
+│   └── domain/                          # ComplaintCard, InvoiceRow, etc.
+├── lib/
+│   ├── api-client.ts                    # Typed fetch wrapper -> backend API
+│   └── auth.ts                          # Session handling
+└── hooks/                              # useComplaints(), useCollectionStats(), etc.
+Technical Architecture Document — Society Management App
+Page 8
+2.4 Resident Mobile App (apps/mobile) — React Native / Expo
+apps/mobile/src/
+├── app/                                # Expo Router (file-based navigation)
+│   ├── (auth)/
+│   │   ├── phone-entry.tsx
+│   │   ├── otp-verify.tsx
+│   │   └── flat-selection.tsx
+│   ├── (tabs)/
+│   │   ├── home.tsx                     # Dashboard: dues, complaints, notices
+│   │   ├── ai-chat.tsx                   # Conversational assistant
+│   │   ├── complaints/
+│   │   │   ├── index.tsx
+│   │   │   ├── new.tsx
+│   │   │   └── [id].tsx
+│   │   ├── payments/
+│   │   │   ├── index.tsx                 # Dues + "Pay Now"
+│   │   │   └── history.tsx
+│   │   ├── notices/
+│   │   └── profile/
+│   └── events/
+│       ├── calendar.tsx
+│       └── booking/[amenityId].tsx
+├── components/
+├── lib/
+│   ├── api-client.ts
+│   ├── notifications.ts                 # FCM registration + handlers
+│   └── offline-queue.ts                  # Queue + sync actions offline
+└── store/                              # Zustand/Redux: auth + cached resident state
+WHY A MONOREPO, PRACTICALLY
+When the Prisma schema changes (e.g., adding a field to complaints), every consumer of that
+type — the API, the dashboard, and the mobile app — should see a TypeScript error immediately if
+they're now out of sync, rather than discovering a mismatch in production. Turborepo (or Nx) keeps
+build/test caching fast across the three apps as the codebase grows.
+3. Complete Database Schema
+All tables use PostgreSQL via Prisma. Every table that holds society-specific data carries a society_id foreign
+key — this is the backbone of multi-tenancy: one shared database serves every society, and every query is scoped
+to the requesting society so that no society can ever see another's data. id fields are UUIDs throughout, and
+timestamp fields use timestamptz so time math is correct regardless of server or client timezone.
+MULTI-TENANCY ENFORCEMENT
+Scope every query by society_id at the application layer (a NestJS guard/interceptor reading the
+authenticated user's society) and consider Postgres Row-Level Security as a second line of defense.
+Relying on the application layer alone means a single missed WHERE society_id = ? clause is a
+cross-society data leak.
+Technical Architecture Document — Society Management App
+Page 9
+3.1 Core Identity & Tenancy
+societies
+The top-level tenant. Every other table ultimately traces back to one row here. Created when your team onboards a
+new housing society as a customer.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+name
+text
+Society's display name (e.g., "Sunrise Heights").
+address
+text
+Full postal address.
+city
+text
+Used for regional language defaults and pilot-city reporting.
+total_flats
+integer
+Used for adoption-rate reporting (active residents ÷ total flats).
+subscription_plan
+text
+Which paid plan the society is on; drives feature gating.
+billing_cycle
+text
+How often the society itself is invoiced by your company (separate
+from resident maintenance billing).
+created_at
+timestamptz
+Onboarding date.
+Relationships: Parent of nearly every table below via society_id. One society has many blocks, flats, users, complaints, invoices, etc.
+blocks
+A tower/wing within a society (e.g., "Tower A"). Exists mainly so notices and reports can be filtered by block.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Which society this block belongs to.
+name
+text
+Display name, e.g. "Tower A" or "Wing 2".
+Relationships: Belongs to one society. Has many flats.
+Technical Architecture Document — Society Management App
+Page 10
+flats
+An individual unit. The central object that complaints, invoices, and residents all attach to.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+block_id
+uuid (FK)
+Which block/tower this flat is in.
+flat_number
+text
+Unit number as residents know it, e.g. "304".
+flat_type
+text
+Size/category used for billing (e.g., "2BHK", "1200 sqft").
+Relationships: Belongs to one block (and transitively, one society). Has many flat_residents, complaints, invoices, and
+amenity_bookings over its lifetime.
+users
+Any human who logs in: residents, committee members, super admins, or security staff. One person, one row,
+regardless of how many flats they're connected to.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+phone_number
+text
+(unique)
+Primary login identifier; OTP is sent here.
+name
+text
+Display name.
+role
+enum
+resident_owner / resident_tenant / committee_admin /
+super_admin / security_staff. Drives RBAC.
+language_preference
+text
+Hindi / English / regional — used for notices, AI responses, and
+WhatsApp templates.
+created_at
+timestamptz
+Account creation time.
+Relationships: A user connects to one or more flats through flat_residents, and may hold a committee_roles entry if they're on the
+committee.
+Technical Architecture Document — Society Management App
+Page 11
+flat_residents
+Junction table linking users to flats. This exists as its own table — rather than a simple user.flat_id column —
+specifically because a flat can have multiple current residents (owner + spouse + adult children) and a history of
+past residents (previous tenants, previous owners) that the committee may need to look back on.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+flat_id
+uuid (FK)
+The flat.
+user_id
+uuid (FK)
+The person.
+relationship_type
+enum
+owner / tenant / family_member.
+is_primary_contact
+boolean
+Whether this person receives the "main" notifications for the flat
+(e.g., the invoice, not every family member).
+move_in_date
+date
+Start of this person's association with the flat.
+move_out_date
+date,
+nullable
+Null while currently resident; set on the move-out flow.
+Relationships: Many-to-many bridge between users and flats. A flat has many flat_residents rows over time; a user can (rarely) be
+linked to more than one flat.
+committee_roles
+Marks which users are committee members and what they're allowed to do, separately from the broader
+'committee_admin' role tag on the user itself.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Which society this committee role applies to.
+user_id
+uuid (FK)
+The committee member.
+role_title
+enum
+President / Secretary / Treasurer / Member.
+permissions
+jsonb
+Fine-grained permission flags (e.g., can_approve_payments,
+can_manage_billing) for cases where role_title alone isn't
+granular enough.
+Relationships: Belongs to one society and one user. Read by the RBAC guard on every committee-dashboard request.
+3.2 Complaints & Vendors
+Technical Architecture Document — Society Management App
+Page 12
+complaints
+The single most-used table in the resident experience. One row per maintenance/complaint ticket, from filing
+through closure.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key; also the ticket ID shown to residents.
+society_id
+uuid (FK)
+Tenant scope.
+flat_id
+uuid (FK)
+Which flat the complaint concerns.
+raised_by_user_id
+uuid (FK)
+Who filed it (could be any flat_resident, or AI/WhatsApp on their
+behalf).
+category
+enum
+plumbing / electrical / lift / security / housekeeping / parking /
+other.
+description
+text
+Free-text description, often AI-generated from a natural-language
+message.
+photo_urls
+text[]
+Array of Supabase Storage URLs for attached photos/videos.
+urgency
+enum
+low / medium / high — assigned by the AI auto-tagging step.
+status
+enum
+submitted / assigned / in_progress / resolved / closed.
+assigned_to
+uuid,
+nullable
+References vendors.id or a staff user, depending on who's
+handling it.
+sla_due_at
+timestamptz
+Deadline used by the escalation job to auto-notify the committee if
+breached.
+resolved_at
+timestamptz
+, nullable
+Set when status moves to resolved.
+resident_rating
+integer,
+nullable
+Resident's close-the-loop rating after resolution.
+created_at
+timestamptz
+Filing time.
+Relationships: Belongs to one society and one flat. Optionally linked to a vendor via assigned_to. Drives push/WhatsApp notifications
+on every status change.
+Technical Architecture Document — Society Management App
+Page 13
+vendors
+Service providers the society can assign complaints to (plumbers, electricians, lift maintenance contractors, etc.).
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope — vendors are typically society-specific, not shared
+across societies.
+name
+text
+Vendor/business name.
+category
+text
+What kind of work they handle; used to suggest assignees for a
+given complaint category.
+phone_number
+text
+Contact number.
+rating
+numeric,
+nullable
+Aggregate rating derived from resident_rating on resolved
+complaints.
+Relationships: Belongs to one society. Referenced by complaints.assigned_to.
+3.3 Financial: Billing, Invoices & Payments
+billing_config
+One-time setup per society describing how maintenance is calculated. The monthly invoice-generation job reads
+this to produce invoices automatically.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+billing_model
+enum
+flat_rate / per_sqft / per_flat_type.
+rate_table
+jsonb
+The actual rate(s) — e.g., {"2BHK": 3500, "3BHK": 4800} for
+per_flat_type.
+due_day_of_month
+integer
+Day invoices are due each month; drives reminder scheduling.
+late_fee_rule
+jsonb
+How late fees are calculated (flat amount, percentage, grace
+period).
+Relationships: Belongs to one society. Read by the invoice-generation cron job to populate invoices.
+Technical Architecture Document — Society Management App
+Page 14
+invoices
+One row per flat per billing period. The thing residents pay against.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+flat_id
+uuid (FK)
+Which flat owes this amount.
+billing_period
+text
+e.g. "2026-06" — the month this invoice covers.
+amount_due
+numeric
+Total amount owed, computed from billing_config at generation
+time.
+due_date
+date
+When this becomes overdue.
+late_fee_applied
+numeric,
+default 0
+Added automatically if paid after due_date per late_fee_rule.
+status
+enum
+paid / pending / overdue.
+created_at
+timestamptz
+Generation time.
+Relationships: Belongs to one society and one flat. Has one or more payments (a flat could partially pay, or a manual + digital
+payment could combine).
+Technical Architecture Document — Society Management App
+Page 15
+payments
+An actual payment event against an invoice — whether digital (Razorpay) or manually recorded by the committee
+(cash/cheque).
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+invoice_id
+uuid (FK)
+Which invoice this payment is against.
+flat_id
+uuid (FK)
+Denormalized for faster flat-level payment history queries.
+amount_paid
+numeric
+Amount actually received.
+payment_method
+enum
+upi / card / netbanking / cash / cheque.
+razorpay_payment_id
+text,
+nullable
+Razorpay's reference ID — present for digital payments, used for
+reconciliation and refund lookups.
+status
+enum
+success / failed / pending — reflects the Razorpay webhook
+outcome for digital payments.
+paid_at
+timestamptz
+When payment was confirmed.
+recorded_by
+uuid,
+nullable
+(FK ->
+users)
+Which committee member manually entered this (null for digital
+payments residents made themselves).
+proof_url
+text,
+nullable
+Photo of a cheque/receipt for manual entries — required for audit
+purposes.
+Relationships: Belongs to one invoice. recorded_by links back to users for accountability on manual entries.
+PAYMENT RECONCILIATION RULE
+Always treat the Razorpay webhook, not the client-side checkout callback, as the trigger that flips an
+invoice to paid. Use an idempotency key on the webhook handler so a retried webhook delivery can
+never create a duplicate payments row for the same transaction.
+3.4 Notices, Events & Amenities
+Technical Architecture Document — Society Management App
+Page 16
+notices
+A single announcement composed by the committee, possibly fanned out across multiple channels.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+title
+text
+Notice headline.
+content
+text
+Body text, possibly AI-drafted then edited.
+audience_type
+enum
+all / block / specific_flats.
+audience_filter
+jsonb
+Concrete targeting data, e.g. a list of block_ids or flat_ids, when
+audience_type isn't 'all'.
+channels
+text[]
+Which of app / whatsapp / push this notice was sent through.
+scheduled_at
+timestamptz
+, nullable
+For notices scheduled in advance rather than sent immediately.
+sent_at
+timestamptz
+, nullable
+Actual send time.
+created_by
+uuid (FK ->
+users)
+Which committee member composed it.
+Relationships: Belongs to one society. Has many notice_delivery_log rows — one per (recipient, channel) combination.
+notice_delivery_log
+Exists as its own table specifically to answer 'who actually saw this notice, on which channel' — a reporting
+requirement called out explicitly in the PRD. Without this table you can prove a notice was sent, but not whether
+any individual resident received or read it.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+notice_id
+uuid (FK)
+Which notice.
+user_id
+uuid (FK)
+Which recipient.
+channel
+enum
+app / whatsapp / push.
+status
+enum
+sent / delivered / read.
+timestamp
+timestamptz
+When this status was last updated.
+Relationships: Many rows per notice (one per recipient per channel). Powers the delivery-status dashboard in the notice composer.
+Technical Architecture Document — Society Management App
+Page 17
+events
+A society-organized event shown on the community calendar.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+title
+text
+Event name.
+description
+text
+Details shown to residents.
+start_time
+timestamptz
+Event start.
+end_time
+timestamptz
+Event end.
+location
+text
+Where within the society.
+Relationships: Belongs to one society. Has many event_rsvps.
+event_rsvps
+One row per resident response to an event.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+event_id
+uuid (FK)
+Which event.
+user_id
+uuid (FK)
+Who responded.
+status
+enum
+going / not_going.
+Relationships: Junction table between events and users.
+Technical Architecture Document — Society Management App
+Page 18
+amenities
+A bookable shared resource (clubhouse, gym slot, swimming pool, tennis court, etc.).
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+name
+text
+Amenity name.
+capacity
+integer
+Max concurrent users/bookings per slot.
+fee
+numeric,
+default 0
+Cost to book, if any — 0 for free amenities.
+available_slots
+jsonb
+Slot definition (recurring weekly windows, blackout dates, etc.);
+can be normalized into its own table later if slot logic grows
+complex.
+Relationships: Belongs to one society. Has many amenity_bookings.
+amenity_bookings
+A specific reservation of an amenity by a flat for a specific time slot.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+amenity_id
+uuid (FK)
+Which amenity.
+flat_id
+uuid (FK)
+Which flat booked it (not user_id, since a booking is a
+household-level commitment).
+slot_start
+timestamptz
+Booking window start — checked against existing bookings to
+prevent double-booking.
+slot_end
+timestamptz
+Booking window end.
+payment_id
+uuid,
+nullable
+(FK ->
+payments)
+Set if the amenity has a fee; reuses the same payments table as
+maintenance dues.
+status
+enum
+confirmed / cancelled.
+Relationships: Belongs to one amenity and one flat. Optionally linked to a payment.
+3.5 Documents & AI / RAG
+Technical Architecture Document — Society Management App
+Page 19
+documents
+Source files the society uploads — bye-laws, meeting minutes, notice archives — that residents can ask the AI
+assistant about.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+title
+text
+Display name.
+type
+enum
+bye_law / mom / notice_archive.
+file_url
+text
+Storage location of the original file.
+uploaded_at
+timestamptz
+Upload time.
+Relationships: Belongs to one society. Has many document_embeddings (its content, chunked).
+document_embeddings
+The RAG layer's actual searchable content: each document is split into chunks, and each chunk gets a vector
+embedding for semantic search. Requires the pgvector Postgres extension.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+document_id
+uuid (FK)
+Which source document this chunk came from.
+chunk_text
+text
+The actual text of this chunk, returned to the AI as grounding
+context.
+embedding
+vector
+pgvector embedding column, dimension vector(1536) for typical
+models — must match your embedding model's output size
+exactly.
+metadata
+jsonb
+Page number, section heading, or other context for citing the
+source back to the resident.
+Relationships: Belongs to one document, transitively scoped to one society. Queried via vector similarity search, filtered by
+society_id, during AI assistant FAQ answers.
+Technical Architecture Document — Society Management App
+Page 20
+ai_conversation_log
+Every exchange with the AI assistant, across both the in-app chat and WhatsApp. Used for debugging bad
+answers and for the committee-facing 'resident sentiment trend' analytics.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+user_id
+uuid (FK)
+Who sent the message.
+channel
+enum
+app / whatsapp.
+message
+text
+The resident's input.
+intent_detected
+enum
+faq / complaint / document_query / booking — output of the intent
+classifier.
+response
+text
+What the AI replied.
+created_at
+timestamptz
+Timestamp.
+Relationships: Belongs to one user. Not tenant-scoped directly by society_id, but derivable via the user's society membership for
+reporting.
+3.6 WhatsApp, Governance & Audit
+whatsapp_message_log
+Every inbound and outbound WhatsApp message, kept separately from ai_conversation_log because not every
+WhatsApp message goes through the AI (e.g., a plain payment-reminder template send).
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+user_id
+uuid (FK)
+The resident on the other end of the conversation.
+direction
+enum
+inbound / outbound.
+message_type
+enum
+template / freeform — freeform only valid inside Meta's 24-hour
+reply window.
+content
+text
+Message body or template name + params.
+status
+enum
+sent / delivered / read / failed, per Meta's delivery webhooks.
+timestamp
+timestamptz
+When this event occurred.
+Relationships: Belongs to one society and one user.
+Technical Architecture Document — Society Management App
+Page 21
+audit_log
+An append-only record of sensitive actions for governance and DPDP Act compliance — who changed what,
+when. Never updated or deleted, only inserted into.
+Field
+Type
+Description
+id
+uuid (PK)
+Primary key.
+society_id
+uuid (FK)
+Tenant scope.
+actor_user_id
+uuid (FK)
+Who performed the action.
+action
+text
+e.g. "manual_payment_recorded", "notice_sent",
+"resident_approved".
+target_entity
+text
+Which table the action affected, e.g. "invoices".
+target_id
+uuid
+Which row was affected.
+timestamp
+timestamptz
+When it happened.
+metadata
+jsonb
+Before/after values or other context useful for support and dispute
+resolution.
+Relationships: Belongs to one society. References users via actor_user_id, but target_entity/target_id are a generic polymorphic
+reference rather than a strict FK, since this table logs actions across many different tables.
+3.7 Entity Relationship Summary (Plain English)
+Read top to bottom as a chain of ownership: a society contains blocks, which contain flats. Each flat has a history
+of flat_residents connecting it to users. Users raise complaints against their flat, which committees route to
+vendors. The same flat owes invoices generated from the society's billing_config, settled by one or more
+payments. Committees broadcast notices whose per-resident, per-channel delivery is tracked in
+notice_delivery_log. 
+Societies 
+run 
+events 
+(with 
+event_rsvps) 
+and 
+offer 
+amenities 
+(booked 
+via
+amenity_bookings, optionally tied to a payment). Society documents are chunked into document_embeddings
+for the AI assistant to search, and every AI exchange is captured in ai_conversation_log. WhatsApp traffic is
+mirrored in whatsapp_message_log, and sensitive actions across all of the above are recorded permanently in
+audit_log.
+4. Environment Variables & Configuration
+Every variable below should be declared in .env.example at the repo root (with placeholder values, never real
+secrets) and validated at boot via a Joi/Zod schema in config/validation.schema.ts — the app should
+refuse to start if a required variable is missing, rather than fail confusingly at runtime.
+Technical Architecture Document — Society Management App
+Page 22
+4.1 Database & Core Backend
+Variable
+Used For
+Notes
+DATABASE_URL
+Prisma connection string
+Postgres connection string including credentials; use a
+pooled connection string (e.g., PgBouncer/Supabase
+pooler) in production to avoid exhausting connections
+under serverless/horizontal scaling.
+DIRECT_URL
+Prisma migrations
+Unpooled direct connection, used only when running
+migrations (some poolers don't support the session
+features migrations need).
+NODE_ENV
+Runtime mode
+development / staging / production — gates debug
+logging, error verbosity, and CORS strictness.
+PORT
+API server
+Defaults to 3000 locally; your host (Railway/Render)
+typically injects this in production.
+JWT_SECRET
+Session tokens
+Used to sign access tokens if you issue your own JWTs
+alongside Supabase Auth. Rotate via a versioned secret
+if ever compromised.
+REDIS_URL
+BullMQ job queue
+Connection string for the Redis instance backing
+background jobs (invoice generation, reminders,
+WhatsApp send queue).
+4.2 Auth & Storage (Supabase)
+Variable
+Used For
+Notes
+SUPABASE_URL
+Auth + Storage client
+Project URL from the Supabase dashboard.
+SUPABASE_ANON_KEY
+Client-side requests
+Safe to expose in the mobile app / dashboard frontend;
+respects Row-Level Security.
+SUPABASE_SERVICE_ROLE_
+KEY
+Backend-only operations
+Full-privilege key — backend only, never shipped to
+mobile app or dashboard frontend bundles. Treat as a
+production secret.
+SUPABASE_STORAGE_BUCKE
+T
+File uploads
+Bucket name for complaint photos and society
+documents; consider separate buckets per content type
+for clearer access policies.
+Technical Architecture Document — Society Management App
+Page 23
+4.3 Payments (Razorpay)
+Variable
+Used For
+Notes
+RAZORPAY_KEY_ID
+Checkout + API calls
+Public key, used client-side to initialize checkout.
+RAZORPAY_KEY_SECRET
+Server-side API calls
+Backend only — used to verify payment signatures and
+call Razorpay's API directly.
+RAZORPAY_WEBHOOK_SECRE
+T
+Webhook signature
+verification
+Critical: every incoming webhook must be verified
+against this secret before being trusted, or anyone could
+POST a fake "payment succeeded" event.
+TEST VS LIVE MODE
+Razorpay test and live mode keys are entirely separate credential pairs. Keep staging permanently on
+test-mode keys, and gate the switch to live keys behind your production deploy pipeline specifically — a
+test-mode key accidentally left in production silently fails to charge real money, while a live-mode key
+accidentally used in staging can charge real cards during testing.
+4.4 WhatsApp (Meta Cloud API)
+Variable
+Used For
+Notes
+WHATSAPP_PHONE_NUMBER_
+ID
+Sending messages
+Identifies which registered WhatsApp Business number
+sends on behalf of the society (or your platform, if
+numbers are shared/pooled).
+WHATSAPP_BUSINESS_ACCO
+UNT_ID
+Template management
+API calls
+Needed to submit and check status of message
+templates via the Meta API.
+WHATSAPP_ACCESS_TOKEN
+Authenticating all Graph
+API calls
+Use a long-lived System User token, not a short-lived
+personal token, so it doesn't expire and break
+production sends.
+WHATSAPP_WEBHOOK_VERIF
+Y_TOKEN
+Webhook handshake
+Arbitrary string you choose; Meta echoes it back during
+webhook setup to confirm you own the endpoint.
+WHATSAPP_APP_SECRET
+Webhook payload
+signature verification
+Verify the X-Hub-Signature-256 header on every
+inbound webhook to confirm it actually came from Meta.
+4.5 AI / LLM
+Variable
+Used For
+Notes
+ANTHROPIC_API_KEY
+Claude API calls
+Backend only. Used for RAG answer generation,
+complaint structuring from natural language, and AI
+notice drafting.
+EMBEDDING_MODEL
+Document ingestion +
+query embedding
+Config value (not necessarily secret) naming which
+embedding model/dimension is in use — must stay
+consistent between ingestion and query time, since the
+document_embeddings.embedding column dimension
+is fixed at table-creation time.
+Technical Architecture Document — Society Management App
+Page 24
+4.6 Push Notifications & Monitoring
+Variable
+Used For
+Notes
+FCM_PROJECT_ID /
+FCM_PRIVATE_KEY /
+FCM_CLIENT_EMAIL
+Firebase Cloud
+Messaging
+Service account credentials for sending push
+notifications from the backend; treat the private key as a
+production secret, store as a multi-line env var or
+mounted secret file depending on host.
+SENTRY_DSN
+Error tracking
+Separate DSNs recommended per app (api / dashboard
+/ mobile) so errors are triaged by surface area.
+POSTHOG_API_KEY
+Product analytics
+Instrument every core action (complaint filed, payment
+completed, notice opened) — this directly feeds the
+adoption metrics called out as the top business risk.
+4.7 Configuration Decisions to Lock Before Building
+These aren't environment variables, but decisions that shape the environment variables and schema above —
+settle them in Week 1 so they don't require a migration later.
+Decision
+Recommendation
+Tenant isolation strategy
+Shared database, society_id column on every table, enforced by a NestJS guard at
+minimum and Postgres RLS as defense-in-depth. Defer database-per-tenant
+indefinitely — it adds operational overhead with no benefit at this scale.
+Hosting region
+Host Postgres and the API in an India region (e.g., AWS/GCP ap-south-1, or confirm
+your PaaS offers an Indian region) for DPDP Act data-localization alignment and
+lower latency for residents.
+pgvector availability
+Confirm your Postgres host supports enabling the pgvector extension before Phase 5
+(AI) begins — not all managed Postgres providers allow custom extensions on lower
+tiers.
+Embedding dimension
+Fix this once, document it in EMBEDDING_MODEL, and treat changing it as a
+breaking migration (it requires re-embedding every existing document).
+Secrets management
+Use your hosting provider's encrypted secret store (Railway/Render environment
+groups, or a dedicated secrets manager once on AWS/GCP) — never commit real
+values to .env files in the repo, even private ones.
+5. Architectural Decisions & Notes Before You Start
+A short list of things worth deciding deliberately, rather than discovering by accident, in the first two weeks of
+building.
+Technical Architecture Document — Society Management App
+Page 25
+Build the multi-tenancy guard before the first feature module
+It's tempting to start with the complaints module since it's the most concrete feature. Resist this slightly: write the
+TenantScopeGuard and the @CurrentUser() decorator first, even with a single hardcoded test society, so that
+every module built afterward inherits tenant safety automatically instead of each engineer remembering to add a
+society_id filter by hand.
+Treat the WhatsApp 24-hour window as a design constraint, not a detail
+Because free-form WhatsApp replies are only allowed within 24 hours of the resident's last message, the AI
+assistant's WhatsApp integration and the payment-reminder system both need explicit logic to check whether
+they're inside or outside that window, and fall back to a pre-approved template message when outside it. Model this
+as a property of the conversation (derivable from the latest row in whatsapp_message_log), not as an afterthought
+in the sender.
+Instrument analytics from the very first feature, not after launch
+Given that resident adoption — not technical execution — is this product's primary risk, PostHog events for core
+actions (account created, complaint filed, payment completed, notice opened, AI chat used) should be added as
+each feature is built, not bolted on before the pilot. Retrofitting analytics means losing the data from your most
+important cohort: your very first users.
+Keep the AI assistant's failure mode boring and safe
+For governance and financial questions answered via RAG, the assistant should explicitly decline and refer the
+resident to the committee when no relevant document chunk is retrieved, rather than letting the underlying model
+guess. A wrong answer about bye-laws or dues is far more damaging to trust than an honest "I don't have that
+information — please contact your committee."
+RECOMMENDED BUILD ORDER
+This document is designed to be read alongside the Implementation Plan you already have (Phase 0
+through Phase 8). In short: tenant + auth foundation first, complaints second, payments third
+(per your stated MVP priority), with WhatsApp template submission and Razorpay KYC kicked off in
+parallel from week one, since both are external approval processes outside your team's control.
+This document, together with the PRD, App Flow Map, UI/UX Brief, and Implementation Plan you already have,
+should give a founding engineer everything needed to provision infrastructure and start writing the first module with
+confidence that it fits the larger system.
