@@ -92,7 +92,7 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               </View>
               <View style={{ flexDirection: 'row', gap: 12 }}>
-                <TouchableOpacity style={styles.bellButton}>
+                <TouchableOpacity style={styles.bellButton} onPress={() => router.push('/(resident)/notices')}>
                   <Bell color={colors.white} size={22} strokeWidth={2.5} />
                   <View style={styles.badge} />
                 </TouchableOpacity>
