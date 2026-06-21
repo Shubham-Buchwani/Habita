@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, NavLink, Outlet, Navigate, useNavigate } from 'react-router-dom';
 import { LayoutDashboard as LayoutIcon, Wrench as WrenchIcon, Bell as BellIcon, Building2 as BuildingIcon, Users as UsersIcon, CreditCard as CreditCardIcon, UserCheck as UserCheckIcon, Calendar as CalendarIcon, Shield as ShieldIcon } from 'lucide-react';
 

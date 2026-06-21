@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+// removed useNavigate
 import { apiClient } from '../lib/api-client';
 
 export default function CompleteProfilePage({ onComplete }: { onComplete: () => void }) {

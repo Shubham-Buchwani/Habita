@@ -33,7 +33,7 @@ export default function ComplaintsPage() {
               </tr>
             </thead>
             <tbody>
-              {data?.map((item) => (
+              {data?.map((item: any) => (
                 <tr key={item.id}>
                   <td style={{ fontWeight: 600 }}>{item.id}</td>
                   <td>{item.category}</td>
