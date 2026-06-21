@@ -284,16 +284,38 @@ model Staff {
   id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   societyId   String  @map("society_id") @db.Uuid
   name        String
-  role        String  // security_guard | housekeeping | maintenance
+  role        String  // security_guard | housekeeping | maintenance | maid | cook | driver
   phoneNumber String? @map("phone_number")
   shift       String? // morning | afternoon | night
   isActive    Boolean @default(true) @map("is_active")
+  photoUrl    String? @map("photo_url")
+  salary      Decimal? @db.Decimal(10, 2)
 
   // Relations
-  society    Society     @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  society    Society           @relation(fields: [societyId], references: [id], onDelete: Cascade)
   complaints Complaint[]
+  attendance StaffAttendance[]
 
   @@map("staff")
+}
+
+model StaffAttendance {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  staffId   String   @map("staff_id") @db.Uuid
+  societyId String   @map("society_id") @db.Uuid
+  date      DateTime @db.Date
+  status    String   // present | absent | half_day
+  inTime    String?  @map("in_time")  // e.g. '08:30'
+  outTime   String?  @map("out_time") // e.g. '17:00'
+  markedBy  String?  @map("marked_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, date])
+  @@index([societyId, date])
+  @@map("staff_attendance")
 }
 
 // ============================================

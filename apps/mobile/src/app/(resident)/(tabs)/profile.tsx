@@ -1,0 +1,202 @@
+// @ts-nocheck
+import React from 'react';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { User, Building2, Settings, HelpCircle, LogOut, ChevronRight, Edit3 } from 'lucide-react-native';
+import { colors, spacing, typography, borderRadius } from '@societyos/ui-tokens';
+import { useResidentStore } from '../../../store/resident-store';
+import { useRouter } from 'expo-router';
+
+export default function ProfileScreen() {
+  const { user, userFlats, activeFlatId, setActiveFlat, clearSession } = useResidentStore();
+  const router = useRouter();
+
+  const activeFlat = userFlats.find(f => f.flat.id === activeFlatId);
+
+  const handleLogout = () => {
+    Alert.alert('Log Out', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { 
+        text: 'Log Out', 
+        style: 'destructive', 
+        onPress: () => {
+          clearSession();
+          router.replace('/(auth)/phone-entry');
+        } 
+      },
+    ]);
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        
+        {/* Profile Header */}
+        <Animated.View entering={FadeInDown.springify()} style={styles.headerCard}>
+          <View style={styles.avatarContainer}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{(user?.name || 'U')[0]}</Text>
+            </View>
+            <TouchableOpacity style={styles.editBtn}>
+              <Edit3 size={14} color={colors.white} />
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.nameText}>{user?.name || 'Resident'}</Text>
+          <Text style={styles.phoneText}>{user?.phoneNumber}</Text>
+        </Animated.View>
+
+        {/* Current Flat Info */}
+        <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.section}>
+          <Text style={styles.sectionTitle}>Current Flat</Text>
+          <View style={styles.flatCard}>
+            <View style={styles.flatIcon}>
+              <Building2 size={24} color={colors.green[700]} />
+            </View>
+            <View style={styles.flatDetails}>
+              <Text style={styles.flatName}>{activeFlat?.society?.name}</Text>
+              <Text style={styles.flatAddress}>{activeFlat?.flat?.block?.name} • {activeFlat?.flat?.flatNumber}</Text>
+              <Text style={styles.flatRole}>{activeFlat?.relationshipType?.toUpperCase()}</Text>
+            </View>
+          </View>
+        </Animated.View>
+
+        {/* Menu Options */}
+        <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.section}>
+          <Text style={styles.sectionTitle}>Settings</Text>
+          <View style={styles.menuCard}>
+            
+            <TouchableOpacity style={styles.menuItem}>
+              <View style={[styles.menuIcon, { backgroundColor: colors.info.light + '40' }]}>
+                <Building2 size={20} color={colors.info.main} />
+              </View>
+              <Text style={styles.menuText}>Switch Flat</Text>
+              <ChevronRight size={20} color={colors.gray[400]} />
+            </TouchableOpacity>
+
+            <View style={styles.divider} />
+
+            <TouchableOpacity style={styles.menuItem}>
+              <View style={[styles.menuIcon, { backgroundColor: colors.gray[100] }]}>
+                <Settings size={20} color={colors.gray[700]} />
+              </View>
+              <Text style={styles.menuText}>App Settings</Text>
+              <ChevronRight size={20} color={colors.gray[400]} />
+            </TouchableOpacity>
+
+            <View style={styles.divider} />
+
+            <TouchableOpacity style={styles.menuItem}>
+              <View style={[styles.menuIcon, { backgroundColor: colors.warning.light + '40' }]}>
+                <HelpCircle size={20} color={colors.warning.main} />
+              </View>
+              <Text style={styles.menuText}>Help & Support</Text>
+              <ChevronRight size={20} color={colors.gray[400]} />
+            </TouchableOpacity>
+
+          </View>
+        </Animated.View>
+
+        {/* Logout */}
+        <Animated.View entering={FadeInDown.delay(300).springify()} style={{ marginTop: spacing.xl }}>
+          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+            <LogOut size={20} color={colors.error.main} />
+            <Text style={styles.logoutText}>Log Out</Text>
+          </TouchableOpacity>
+        </Animated.View>
+
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.gray[50] },
+  content: { padding: spacing.xl, paddingBottom: 100 },
+  headerCard: {
+    alignItems: 'center',
+    paddingVertical: spacing.xl,
+    marginBottom: spacing.lg,
+  },
+  avatarContainer: { position: 'relative', marginBottom: spacing.md },
+  avatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: colors.green[100],
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: { ...typography.display, color: colors.green[700] },
+  editBtn: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: colors.gray[900],
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.gray[50],
+  },
+  nameText: { ...typography.h2, color: colors.gray[900], marginBottom: 4 },
+  phoneText: { ...typography.body, color: colors.gray[500] },
+  section: { marginBottom: spacing.xl },
+  sectionTitle: { ...typography.h3, color: colors.gray[900], marginBottom: spacing.md },
+  flatCard: {
+    flexDirection: 'row',
+    backgroundColor: colors.white,
+    padding: spacing.lg,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.green[200],
+    alignItems: 'center',
+  },
+  flatIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.green[50],
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  flatDetails: { flex: 1 },
+  flatName: { ...typography.h3, color: colors.gray[900], marginBottom: 2 },
+  flatAddress: { ...typography.body, color: colors.gray[600], marginBottom: 4 },
+  flatRole: { ...typography.caption, color: colors.green[700], fontWeight: '700' },
+  menuCard: {
+    backgroundColor: colors.white,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.gray[200],
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  menuIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  menuText: { ...typography.body, fontWeight: '500', color: colors.gray[800], flex: 1 },
+  divider: { height: 1, backgroundColor: colors.gray[100], marginLeft: 60 },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.md,
+    backgroundColor: colors.error.light + '20',
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.error.light,
+    gap: spacing.sm,
+  },
+  logoutText: { ...typography.body, fontWeight: '600', color: colors.error.main },
+});

@@ -1,9 +1,8 @@
 // @ts-nocheck
-// Suppress React 19 vs Lucide type mismatch errors
 import { Tabs } from 'expo-router';
 import { colors, typography } from '@societyos/ui-tokens';
-import { View, Platform } from 'react-native';
-import { Home, Wrench, CreditCard, Bell, Sparkles } from 'lucide-react-native';
+import { Platform } from 'react-native';
+import { Home, LayoutGrid, Users, User } from 'lucide-react-native';
 
 export default function TabsLayout() {
   return (
@@ -11,17 +10,19 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.green[700],
-        tabBarInactiveTintColor: colors.gray[500],
+        tabBarInactiveTintColor: colors.gray[400],
         tabBarStyle: {
           borderTopWidth: 1,
           borderTopColor: colors.gray[200],
-          height: Platform.OS === 'ios' ? 85 : 70,
-          paddingBottom: Platform.OS === 'ios' ? 24 : 12,
-          paddingTop: 12,
+          height: Platform.OS === 'ios' ? 85 : 65,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 8,
+          paddingTop: 8,
+          backgroundColor: colors.white,
         },
         tabBarLabelStyle: {
           ...typography.caption,
           fontWeight: '600',
+          fontSize: 11,
         },
       }}
     >
@@ -30,43 +31,42 @@ export default function TabsLayout() {
         options={{
           href: '/home',
           title: 'Home',
-          tabBarIcon: ({ color }) => <Home color={color} size={24} />,
+          tabBarIcon: ({ color }) => <Home color={color} size={22} />,
         }}
       />
       <Tabs.Screen
-        name="complaints"
+        name="services"
         options={{
-          href: '/complaints',
-          title: 'Complaints',
-          tabBarIcon: ({ color }) => <Wrench color={color} size={24} />,
+          href: '/services',
+          title: 'Services',
+          tabBarIcon: ({ color }) => <LayoutGrid color={color} size={22} />,
         }}
       />
       <Tabs.Screen
-        name="payments"
+        name="community"
         options={{
-          href: '/payments',
-          title: 'Pay',
-          tabBarIcon: ({ color }) => <CreditCard color={color} size={24} />,
+          href: '/community',
+          title: 'Community',
+          tabBarIcon: ({ color }) => <Users color={color} size={22} />,
         }}
       />
       <Tabs.Screen
-        name="notices"
+        name="profile"
         options={{
-          href: '/notices',
-          title: 'Notices',
-          tabBarIcon: ({ color }) => <Bell color={color} size={24} />,
-          tabBarBadge: 3,
-          tabBarBadgeStyle: { backgroundColor: colors.error.main },
+          href: '/profile',
+          title: 'Profile',
+          tabBarIcon: ({ color }) => <User color={color} size={22} />,
         }}
       />
-      <Tabs.Screen
-        name="assistant"
-        options={{
-          href: '/assistant',
-          title: 'Assistant',
-          tabBarIcon: ({ color }) => <Sparkles color={color} size={24} />,
-        }}
-      />
+      {/* Hidden tabs — accessed via Services hub */}
+      <Tabs.Screen name="complaints" options={{ href: null }} />
+      <Tabs.Screen name="payments" options={{ href: null }} />
+      <Tabs.Screen name="notices" options={{ href: null }} />
+      <Tabs.Screen name="visitors" options={{ href: null }} />
+      <Tabs.Screen name="amenities" options={{ href: null }} />
+      <Tabs.Screen name="staff" options={{ href: null }} />
+      <Tabs.Screen name="security" options={{ href: null }} />
+      <Tabs.Screen name="assistant" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -10,12 +10,27 @@ import { NoticesModule } from './modules/notices/notices.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { UsersModule } from './modules/users/users.module';
-// Note: ConfigModule is commonly used in NestJS for env vars, we can add it later if needed.
-
 import { CommunityModule } from './modules/community/community.module';
+import { VisitorsModule } from './modules/visitors/visitors.module';
+import { AmenitiesModule } from './modules/amenities/amenities.module';
+import { StaffModule } from './modules/staff/staff.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, SocietiesModule, ComplaintsModule, BillingModule, NoticesModule, AiModule, AdminModule, UsersModule, CommunityModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    SocietiesModule,
+    ComplaintsModule,
+    BillingModule,
+    NoticesModule,
+    AiModule,
+    AdminModule,
+    UsersModule,
+    CommunityModule,
+    VisitorsModule,
+    AmenitiesModule,
+    StaffModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
