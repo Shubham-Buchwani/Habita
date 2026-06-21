@@ -1,13 +1,10 @@
 // @ts-nocheck
 import React from 'react';
-import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { CreditCard, Wrench, Users, Calendar, Shield, Sparkles, UserCheck, Building2 } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius } from '@societyos/ui-tokens';
 import { useRouter } from 'expo-router';
-
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - spacing.xl * 2 - spacing.md) / 2;
 
 const services = [
   { key: 'complaints', title: 'Complaints', subtitle: 'Raise & track issues', icon: Wrench, color: '#F59E0B', bgColor: '#FEF3C7', route: '/complaints' },
@@ -22,6 +19,9 @@ const services = [
 
 export default function ServicesScreen() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const containerWidth = Platform.OS === 'web' ? Math.min(width, 600) : width;
+  const cardWidth = (containerWidth - spacing.xl * 2 - spacing.md) / 2;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -36,7 +36,7 @@ export default function ServicesScreen() {
           return (
             <Animated.View key={service.key} entering={FadeInDown.delay(index * 80).springify()}>
               <TouchableOpacity
-                style={styles.card}
+                style={[styles.card, { width: cardWidth }]}
                 activeOpacity={0.7}
                 onPress={() => router.push(service.route as any)}
               >
@@ -84,7 +84,6 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   card: {
-    width: CARD_WIDTH,
     backgroundColor: colors.white,
     borderRadius: borderRadius.xl,
     padding: spacing.lg,

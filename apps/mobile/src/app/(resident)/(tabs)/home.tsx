@@ -44,6 +44,10 @@ export default function HomeScreen() {
           if (data.data.flats?.length > 0) {
             const targetFlat = data.data.flats.find((f: any) => f.flatId === session.activeFlatId) || data.data.flats[0];
             setActiveFlat(targetFlat.flatId, targetFlat.societyId);
+            useResidentStore.getState().setSession({
+              ...useResidentStore.getState(),
+              availableFlats: data.data.flats,
+            });
             hasFlat = true;
             setIsPending(targetFlat.status === 'pending');
             setFlatText(`${targetFlat.societyName} • ${targetFlat.flatNumber}`);
@@ -52,7 +56,7 @@ export default function HomeScreen() {
 
         if (hasFlat && !isPending && session.activeSocietyId) {
           // Fetch smart card data
-          apiClient.get('/billing/invoices').then(res => setInvoices(res.data?.data || []));
+          apiClient.get('/billing/invoices/pending').then(res => setInvoices(res.data?.data || []));
           apiClient.get('/visitors/passes/active').then(res => setActivePasses(res.data?.data || []));
           apiClient.get('/amenities/bookings/mine').then(res => setBookings(res.data?.data || []));
         }
@@ -239,6 +243,23 @@ export default function HomeScreen() {
                 )}
               </TouchableOpacity>
             ))}
+            
+            <TouchableOpacity 
+              style={[styles.switcherItem, { borderStyle: 'dashed', backgroundColor: colors.white }]}
+              onPress={() => {
+                setIsSwitcherOpen(false);
+                router.push('/(auth)/society-select');
+              }}
+            >
+              <View style={[styles.switcherIcon, { backgroundColor: colors.gray[100] }]}>
+                <Text style={[styles.switcherIconText, { color: colors.gray[500], fontSize: 24 }]}>+</Text>
+              </View>
+              <View>
+                <Text style={styles.switcherItemTitle}>Add New Property</Text>
+                <Text style={styles.switcherItemSubtitle}>Join another flat or society</Text>
+              </View>
+            </TouchableOpacity>
+
           </Animated.View>
         </View>
       )}

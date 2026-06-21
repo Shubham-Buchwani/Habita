@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "SocietyOS",
-    "slug": "societyos-mobile",
+    "name": "Habita",
+    "slug": "habita-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "scheme": "societyos",
+    "scheme": "habita",
     "plugins": [
       "expo-router"
     ],
@@ -20,7 +20,7 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.societyos.app"
+      "package": "com.habita.app"
     },
     "web": {
       "favicon": "./assets/favicon.png",

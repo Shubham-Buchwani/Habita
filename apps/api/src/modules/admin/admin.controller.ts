@@ -70,10 +70,45 @@ export class AdminController {
     return this.adminService.generateInvoices(ctx, body.billingPeriod);
   }
 
+  @Get('invoices/generate')
+  async generateInvoicesGet(@Req() req: any) {
+    const user = req.user as AuthTokenPayload;
+    const ctx = await this.getAdminContext(user.userId);
+    return this.adminService.generateInvoices(ctx, new Date().toISOString().slice(0, 7));
+  }
+
   @Get('financial-summary')
   async getFinancialSummary(@Req() req: any) {
     const user = req.user as AuthTokenPayload;
     const ctx = await this.getAdminContext(user.userId);
     return this.adminService.getFinancialSummary(ctx);
+  }
+
+  @Get('visitors')
+  async getVisitors(@Req() req: any) {
+    const user = req.user as AuthTokenPayload;
+    const ctx = await this.getAdminContext(user.userId);
+    return this.adminService.getVisitorsDashboard(ctx);
+  }
+
+  @Get('amenities')
+  async getAmenities(@Req() req: any) {
+    const user = req.user as AuthTokenPayload;
+    const ctx = await this.getAdminContext(user.userId);
+    return this.adminService.getAmenitiesDashboard(ctx);
+  }
+
+  @Get('staff')
+  async getStaff(@Req() req: any) {
+    const user = req.user as AuthTokenPayload;
+    const ctx = await this.getAdminContext(user.userId);
+    return this.adminService.getStaffDashboard(ctx);
+  }
+
+  @Get('security')
+  async getSecurity(@Req() req: any) {
+    const user = req.user as AuthTokenPayload;
+    const ctx = await this.getAdminContext(user.userId);
+    return this.adminService.getSecurityDashboard(ctx);
   }
 }

@@ -1,30 +1,72 @@
 // @ts-nocheck
-import React from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { User, Building2, Settings, HelpCircle, LogOut, ChevronRight, Edit3 } from 'lucide-react-native';
+import { Building2, Settings, HelpCircle, LogOut, ChevronRight, Edit3 } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius } from '@societyos/ui-tokens';
 import { useResidentStore } from '../../../store/resident-store';
 import { useRouter } from 'expo-router';
+import { apiClient } from '../../../lib/api-client';
 
 export default function ProfileScreen() {
-  const { user, userFlats, activeFlatId, setActiveFlat, clearSession } = useResidentStore();
+  const { activeFlatId, availableFlats, clearSession } = useResidentStore();
   const router = useRouter();
+  const [user, setUser] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const activeFlat = userFlats.find(f => f.flat.id === activeFlatId);
+  useEffect(() => {
+    async function loadUser() {
+      try {
+        const { data } = await apiClient.get('/users/me');
+        if (data.success) {
+          setUser(data.data);
+        }
+      } catch (e) {} finally {
+        setIsLoading(false);
+      }
+    }
+    loadUser();
+  }, []);
+
+  const activeFlat = user?.flats?.find((f: any) => f.flatId === activeFlatId) || user?.flats?.[0];
 
   const handleLogout = () => {
-    Alert.alert('Log Out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { 
-        text: 'Log Out', 
-        style: 'destructive', 
-        onPress: () => {
-          clearSession();
-          router.replace('/(auth)/phone-entry');
-        } 
-      },
-    ]);
+    if (Platform.OS === 'web') {
+      if (window.confirm('Are you sure you want to log out?')) {
+        clearSession();
+        router.replace('/(auth)/phone-entry');
+      }
+    } else {
+      Alert.alert('Log Out', 'Are you sure you want to log out?', [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Log Out', 
+          style: 'destructive', 
+          onPress: () => {
+            clearSession();
+            router.replace('/(auth)/phone-entry');
+          } 
+        },
+      ]);
+    }
+  };
+
+  const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
+
+  const handleSettings = () => {
+    if (Platform.OS === 'web') {
+      window.alert('App settings will be available in a future update.');
+    } else {
+      Alert.alert('Coming Soon', 'App settings will be available in a future update.');
+    }
+  };
+
+  const handleSupport = () => {
+    if (Platform.OS === 'web') {
+      window.alert('Please email support@societyos.com for assistance.');
+    } else {
+      Alert.alert('Contact Support', 'Please email support@societyos.com for assistance.');
+    }
   };
 
   return (
@@ -53,9 +95,9 @@ export default function ProfileScreen() {
               <Building2 size={24} color={colors.green[700]} />
             </View>
             <View style={styles.flatDetails}>
-              <Text style={styles.flatName}>{activeFlat?.society?.name}</Text>
-              <Text style={styles.flatAddress}>{activeFlat?.flat?.block?.name} • {activeFlat?.flat?.flatNumber}</Text>
-              <Text style={styles.flatRole}>{activeFlat?.relationshipType?.toUpperCase()}</Text>
+              <Text style={styles.flatName}>{activeFlat?.societyName || 'Loading...'}</Text>
+              <Text style={styles.flatAddress}>{activeFlat?.blockName} • {activeFlat?.flatNumber}</Text>
+              <Text style={styles.flatRole}>{activeFlat?.role?.toUpperCase()}</Text>
             </View>
           </View>
         </Animated.View>
@@ -65,7 +107,7 @@ export default function ProfileScreen() {
           <Text style={styles.sectionTitle}>Settings</Text>
           <View style={styles.menuCard}>
             
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => setIsSwitcherOpen(true)}>
               <View style={[styles.menuIcon, { backgroundColor: colors.info.light + '40' }]}>
                 <Building2 size={20} color={colors.info.main} />
               </View>
@@ -75,7 +117,7 @@ export default function ProfileScreen() {
 
             <View style={styles.divider} />
 
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={handleSettings}>
               <View style={[styles.menuIcon, { backgroundColor: colors.gray[100] }]}>
                 <Settings size={20} color={colors.gray[700]} />
               </View>
@@ -85,7 +127,7 @@ export default function ProfileScreen() {
 
             <View style={styles.divider} />
 
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={handleSupport}>
               <View style={[styles.menuIcon, { backgroundColor: colors.warning.light + '40' }]}>
                 <HelpCircle size={20} color={colors.warning.main} />
               </View>
@@ -105,6 +147,52 @@ export default function ProfileScreen() {
         </Animated.View>
 
       </ScrollView>
+
+      {isSwitcherOpen && (
+        <View style={styles.switcherOverlay}>
+          <TouchableOpacity style={styles.switcherBackdrop} onPress={() => setIsSwitcherOpen(false)} />
+          <Animated.View entering={FadeInDown.springify()} style={styles.switcherModal}>
+            <Text style={styles.switcherTitle}>Switch Flat/Society</Text>
+            {user?.flats?.map((flat: any, idx: number) => (
+              <TouchableOpacity 
+                key={idx} 
+                style={[styles.switcherItem, activeFlatId === flat.flatId && styles.switcherItemActive]}
+                onPress={() => {
+                  useResidentStore.getState().setActiveFlat(flat.flatId, flat.societyId);
+                  setIsSwitcherOpen(false);
+                }}
+              >
+                <View style={styles.switcherIcon}>
+                  <Text style={styles.switcherIconText}>{flat.societyName.charAt(0)}</Text>
+                </View>
+                <View>
+                  <Text style={[styles.switcherItemTitle, activeFlatId === flat.flatId && { color: colors.green[700] }]}>
+                    {flat.flatNumber}
+                  </Text>
+                  <Text style={styles.switcherItemSubtitle}>{flat.societyName}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+            
+            <TouchableOpacity 
+              style={[styles.switcherItem, { borderStyle: 'dashed', backgroundColor: colors.white }]}
+              onPress={() => {
+                setIsSwitcherOpen(false);
+                router.push('/(auth)/society-select');
+              }}
+            >
+              <View style={[styles.switcherIcon, { backgroundColor: colors.gray[100] }]}>
+                <Text style={[styles.switcherIconText, { color: colors.gray[500], fontSize: 24 }]}>+</Text>
+              </View>
+              <View>
+                <Text style={styles.switcherItemTitle}>Add New Property</Text>
+                <Text style={styles.switcherItemSubtitle}>Join another flat or society</Text>
+              </View>
+            </TouchableOpacity>
+
+          </Animated.View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -199,4 +287,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   logoutText: { ...typography.body, fontWeight: '600', color: colors.error.main },
+  switcherOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, justifyContent: 'flex-end' },
+  switcherBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
+  switcherModal: { backgroundColor: colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xl, paddingBottom: 40 },
+  switcherTitle: { ...typography.h3, color: colors.gray[900], marginBottom: spacing.lg },
+  switcherItem: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.sm, backgroundColor: colors.gray[50], borderWidth: 1, borderColor: colors.gray[200] },
+  switcherItemActive: { backgroundColor: colors.green[50], borderColor: colors.green[200] },
+  switcherIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.green[100], justifyContent: 'center', alignItems: 'center', marginRight: spacing.md },
+  switcherIconText: { ...typography.h3, color: colors.green[700] },
+  switcherItemTitle: { ...typography.body, fontWeight: '700', color: colors.gray[900] },
+  switcherItemSubtitle: { ...typography.caption, color: colors.gray[500] },
 });

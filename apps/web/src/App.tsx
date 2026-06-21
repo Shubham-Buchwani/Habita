@@ -1,11 +1,16 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, NavLink, Outlet, Navigate, useNavigate } from 'react-router-dom';
-import { LayoutDashboard as LayoutIcon, Wrench as WrenchIcon, Bell as BellIcon, Building2 as BuildingIcon, Users as UsersIcon } from 'lucide-react';
+import { LayoutDashboard as LayoutIcon, Wrench as WrenchIcon, Bell as BellIcon, Building2 as BuildingIcon, Users as UsersIcon, CreditCard as CreditCardIcon, UserCheck as UserCheckIcon, Calendar as CalendarIcon, Shield as ShieldIcon } from 'lucide-react';
 
 import DashboardHome from './pages/DashboardHome';
 import ComplaintsPage from './pages/ComplaintsPage';
 import NoticesPage from './pages/NoticesPage';
 import ApprovalsPage from './pages/ApprovalsPage';
+import PaymentsPage from './pages/PaymentsPage';
+import VisitorsPage from './pages/VisitorsPage';
+import AmenitiesPage from './pages/AmenitiesPage';
+import StaffPage from './pages/StaffPage';
+import SecurityPage from './pages/SecurityPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import CompleteProfilePage from './pages/CompleteProfilePage';
@@ -20,6 +25,21 @@ function Sidebar() {
       <nav className="nav-menu">
         <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
           <LayoutIcon size={20} /> Dashboard
+        </NavLink>
+        <NavLink to="/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <CreditCardIcon size={20} /> Payments
+        </NavLink>
+        <NavLink to="/visitors" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <UserCheckIcon size={20} /> Visitors
+        </NavLink>
+        <NavLink to="/amenities" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <CalendarIcon size={20} /> Amenities
+        </NavLink>
+        <NavLink to="/staff" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <UsersIcon size={20} /> Staff
+        </NavLink>
+        <NavLink to="/security" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <ShieldIcon size={20} /> Security
         </NavLink>
         <NavLink to="/complaints" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <WrenchIcon size={20} /> Complaints
@@ -90,6 +110,11 @@ export default function App() {
           </ProtectedRoute>
         }>
           <Route index element={<DashboardHome />} />
+          <Route path="payments" element={<PaymentsPage />} />
+          <Route path="visitors" element={<VisitorsPage />} />
+          <Route path="amenities" element={<AmenitiesPage />} />
+          <Route path="staff" element={<StaffPage />} />
+          <Route path="security" element={<SecurityPage />} />
           <Route path="complaints" element={<ComplaintsPage />} />
           <Route path="notices" element={<NoticesPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />

@@ -56,8 +56,10 @@ export default function OtpVerifyScreen() {
         availableFlats: user.flats || [],
       });
 
-      // Route based on whether user has society selected
-      if (user.societyId) {
+      // Route based on user state
+      if (!user.name) {
+        router.replace('/(auth)/profile-setup');
+      } else if (primaryFlat) {
         router.replace('/(resident)/(tabs)/home');
       } else {
         router.replace('/(auth)/society-select');

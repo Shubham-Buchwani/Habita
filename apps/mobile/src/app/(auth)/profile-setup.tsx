@@ -20,8 +20,13 @@ export default function ProfileSetupScreen() {
       const { apiClient } = require('../../lib/api-client');
       await apiClient.patch('/users/me', { name });
       
-      // Route to resident tabs
-      router.replace('/(resident)/(tabs)/home');
+      const { useResidentStore } = require('../../store/resident-store');
+      const primaryFlat = useResidentStore.getState().availableFlats?.[0];
+      if (primaryFlat) {
+        router.replace('/(resident)/(tabs)/home');
+      } else {
+        router.replace('/(auth)/society-select');
+      }
     } catch (error) {
       console.error('Failed to save profile', error);
       alert('Could not save profile. Please try again.');

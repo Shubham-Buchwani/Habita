@@ -1,6 +1,6 @@
 // @ts-nocheck
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform, Switch } from 'react-native';
 import { ChevronLeft, Calendar as CalendarIcon, Clock } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius } from '@societyos/ui-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,6 +18,7 @@ export default function AmenityBookingScreen() {
   });
   
   const [selectedSlot, setSelectedSlot] = useState<any>(null);
+  const [addToDues, setAddToDues] = useState(false);
   
   const { data, isLoading } = useAmenitySlots(id as string, selectedDate);
   const bookSlot = useBookAmenity();
@@ -29,14 +30,26 @@ export default function AmenityBookingScreen() {
         amenityId: id as string,
         slotStart: selectedSlot.start,
         slotEnd: selectedSlot.end,
+        addToDues,
       });
-      Alert.alert('Success', 'Slot booked successfully!', [
-        { text: 'OK', onPress: () => router.push('/amenities/bookings') }
-      ]);
+      if (Platform.OS === 'web') {
+        window.alert('Slot booked successfully!');
+        router.replace('/amenities/bookings');
+      } else {
+        Alert.alert('Success', 'Slot booked successfully!', [
+          { text: 'OK', onPress: () => router.replace('/amenities/bookings') }
+        ]);
+      }
     } catch (e: any) {
-      Alert.alert('Error', e.message);
+      if (Platform.OS === 'web') {
+        window.alert(e.response?.data?.message || e.message);
+      } else {
+        Alert.alert('Error', e.response?.data?.message || e.message);
+      }
     }
   };
+
+  const hasFee = data?.amenity?.feePerSlot && Number(data.amenity.feePerSlot) > 0;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -103,12 +116,33 @@ export default function AmenityBookingScreen() {
                     ]}>
                       {slot.startTime}
                     </Text>
+                    {slot.isBooked && (
+                      <Text style={{ fontSize: 10, color: colors.gray[400], marginTop: 4 }}>Full</Text>
+                    )}
                   </TouchableOpacity>
                 );
               })}
             </View>
           )}
         </View>
+
+        {hasFee && selectedSlot && (
+          <View style={styles.paymentSection}>
+            <Text style={styles.sectionTitle}>Payment Options</Text>
+            <View style={styles.toggleRow}>
+              <View>
+                <Text style={styles.toggleLabel}>Add to Monthly Dues</Text>
+                <Text style={styles.toggleSub}>Pay later with your maintenance bill</Text>
+              </View>
+              <Switch
+                value={addToDues}
+                onValueChange={setAddToDues}
+                trackColor={{ false: colors.gray[300], true: colors.green[200] }}
+                thumbColor={addToDues ? colors.green[700] : colors.white}
+              />
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -124,7 +158,7 @@ export default function AmenityBookingScreen() {
           onPress={handleBook}
         >
           <Text style={styles.bookBtnText}>
-            {bookSlot.isPending ? 'Booking...' : 'Confirm'}
+            {bookSlot.isPending ? 'Booking...' : (hasFee && !addToDues ? 'Pay & Book' : 'Confirm')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -154,6 +188,10 @@ const styles = StyleSheet.create({
   slotText: { ...typography.body, color: colors.gray[700] },
   slotTextBooked: { color: colors.gray[400] },
   slotTextActive: { color: colors.green[700], fontWeight: '600' },
+  paymentSection: { padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.gray[100] },
+  toggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.md, backgroundColor: colors.gray[50], borderRadius: borderRadius.md, borderWidth: 1, borderColor: colors.gray[200] },
+  toggleLabel: { ...typography.body, fontWeight: '600', color: colors.gray[900] },
+  toggleSub: { ...typography.caption, color: colors.gray[500], marginTop: 2 },
   footer: { flexDirection: 'row', alignItems: 'center', padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.gray[200], backgroundColor: colors.white },
   priceInfo: { flex: 1 },
   priceLabel: { ...typography.caption, color: colors.gray[500] },

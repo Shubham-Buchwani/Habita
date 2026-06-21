@@ -50,9 +50,11 @@ export class AmenitiesService {
       const slotStart = new Date(current);
       const slotEnd = new Date(current.getTime() + durationMs);
 
-      const isBooked = existingBookings.some(
+      const bookingsCount = existingBookings.filter(
         (b) => b.slotStart.getTime() === slotStart.getTime(),
-      );
+      ).length;
+
+      const isBooked = (amenity.capacity && bookingsCount >= amenity.capacity) ? true : false;
 
       slots.push({
         start: slotStart.toISOString(),
@@ -60,6 +62,7 @@ export class AmenitiesService {
         startTime: `${slotStart.getUTCHours().toString().padStart(2, '0')}:${slotStart.getUTCMinutes().toString().padStart(2, '0')}`,
         endTime: `${slotEnd.getUTCHours().toString().padStart(2, '0')}:${slotEnd.getUTCMinutes().toString().padStart(2, '0')}`,
         isBooked,
+        availableSlots: Math.max(0, (amenity.capacity || 1) - bookingsCount),
       });
 
       current = slotEnd;
@@ -68,23 +71,59 @@ export class AmenitiesService {
     return { success: true, data: { amenity, slots } };
   }
 
-  async bookSlot(userId: string, dto: { amenityId: string; slotStart: string; slotEnd: string }) {
+  async bookSlot(userId: string, dto: { amenityId: string; slotStart: string; slotEnd: string; addToDues?: boolean }) {
+    console.log('bookSlot called with:', { userId, dto });
     const flatRes = await this.prisma.flatResident.findFirst({
       where: { userId, status: 'approved' },
+      include: { flat: true }
     });
-    if (!flatRes) throw new BadRequestException('You are not linked to any flat');
+    if (!flatRes) {
+      console.log('Error: no flatRes found for user', userId);
+      throw new BadRequestException('You are not linked to any flat');
+    }
+
+    const amenity = await this.prisma.amenity.findUnique({ where: { id: dto.amenityId } });
+    if (!amenity) throw new NotFoundException('Amenity not found');
 
     // Check for conflict
-    const conflict = await this.prisma.amenityBooking.findFirst({
+    const conflictCount = await this.prisma.amenityBooking.count({
       where: {
         amenityId: dto.amenityId,
         status: { not: 'cancelled' },
         slotStart: new Date(dto.slotStart),
       },
     });
-    if (conflict) throw new BadRequestException('This slot is already booked');
 
-    const amenity = await this.prisma.amenity.findUnique({ where: { id: dto.amenityId } });
+    if (amenity.capacity && conflictCount >= amenity.capacity) {
+      console.log('Error: slot is full', conflictCount);
+      throw new BadRequestException('This slot is already full');
+    }
+
+    // Handle payment logic
+    let status = 'confirmed';
+    if (amenity.feePerSlot && Number(amenity.feePerSlot) > 0) {
+      if (dto.addToDues) {
+        // Create an adhoc invoice
+        const invoice = await this.prisma.invoice.create({
+          data: {
+            societyId: amenity.societyId,
+            flatId: flatRes.flatId,
+            billingPeriod: new Date().toISOString().slice(0, 7), // e.g. 2026-06
+            description: `Amenity Booking: ${amenity.name} (${new Date(dto.slotStart).toLocaleString()})`,
+            amountDue: amenity.feePerSlot,
+            totalDue: amenity.feePerSlot,
+            dueDate: new Date(new Date().setDate(new Date().getDate() + 7)), // Due in 7 days
+            invoiceType: 'adhoc',
+            status: 'pending'
+          }
+        });
+        status = 'confirmed'; // Confirmed because it's added to dues
+      } else {
+        status = 'pending_payment';
+      }
+    } else if (amenity.requiresApproval) {
+      status = 'pending_payment'; // or pending_approval, but we use pending_payment for now
+    }
 
     const booking = await this.prisma.amenityBooking.create({
       data: {
@@ -93,7 +132,7 @@ export class AmenitiesService {
         userId,
         slotStart: new Date(dto.slotStart),
         slotEnd: new Date(dto.slotEnd),
-        status: amenity?.requiresApproval ? 'pending_payment' : 'confirmed',
+        status,
       },
       include: { amenity: true },
     });

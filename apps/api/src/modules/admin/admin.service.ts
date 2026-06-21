@@ -230,4 +230,129 @@ export class AdminService {
       }
     };
   }
+
+  async getVisitorsDashboard(context: { societyId: string }) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const visitors = await this.prisma.visitorPass.findMany({
+      where: { societyId: context.societyId, validFrom: { gte: today } },
+      include: { flat: { select: { flatNumber: true } } },
+      orderBy: { validFrom: 'desc' }
+    });
+
+    let insideCount = 0;
+    let expectedCount = 0;
+
+    const mapped = visitors.map(v => {
+      if (v.status === 'active' && v.entryAt && !v.exitAt) insideCount++;
+      if (v.status === 'active' && !v.entryAt) expectedCount++;
+
+      return {
+        id: v.id,
+        name: v.visitorName,
+        flat: v.flat.flatNumber,
+        purpose: v.purpose,
+        status: v.entryAt && !v.exitAt ? 'Inside' : (v.exitAt ? 'Exited' : 'Expected'),
+        time: v.entryAt ? v.entryAt.toISOString() : v.validFrom.toISOString()
+      };
+    });
+
+    return { success: true, data: { insideCount, expectedCount, visitors: mapped } };
+  }
+
+  async getAmenitiesDashboard(context: { societyId: string }) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const bookings = await this.prisma.amenityBooking.findMany({
+      where: { 
+        amenity: { societyId: context.societyId },
+        slotStart: { gte: today }
+      },
+      include: { 
+        amenity: { select: { name: true } },
+        user: { select: { name: true } }
+      },
+      orderBy: { slotStart: 'asc' }
+    });
+
+    const mapped = bookings.map(b => ({
+      id: b.id,
+      amenity: b.amenity.name,
+      resident: b.user.name || 'Resident',
+      time: `${b.slotStart.getHours().toString().padStart(2, '0')}:${b.slotStart.getMinutes().toString().padStart(2, '0')}`,
+      status: b.status
+    }));
+
+    return { success: true, data: { todaysBookings: mapped.length, bookings: mapped } };
+  }
+
+  async getStaffDashboard(context: { societyId: string }) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const staff = await this.prisma.staff.findMany({
+      where: { societyId: context.societyId, isActive: true },
+      include: {
+        attendance: {
+          where: { date: { gte: today } }
+        }
+      }
+    });
+
+    let presentCount = 0;
+    const mapped = staff.map(s => {
+      const isPresent = s.attendance.length > 0 && s.attendance[0].status === 'present';
+      if (isPresent) presentCount++;
+
+      return {
+        id: s.id,
+        name: s.name,
+        role: s.role.replace('_', ' '),
+        shift: s.shift || 'Any',
+        status: isPresent ? 'Present' : 'Absent',
+        checkIn: isPresent ? s.attendance[0].inTime : '-'
+      };
+    });
+
+    return { success: true, data: { totalStaff: staff.length, presentCount, staff: mapped } };
+  }
+
+  async getSecurityDashboard(context: { societyId: string }) {
+    // Treat critical complaints in security category as SOS alerts
+    const sosAlerts = await this.prisma.complaint.findMany({
+      where: { 
+        societyId: context.societyId, 
+        category: 'security', 
+        urgency: 'critical',
+        status: { notIn: ['resolved', 'closed'] }
+      },
+      include: { flat: { select: { flatNumber: true } } },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    // Guards on duty
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const guardsOnDuty = await this.prisma.staffAttendance.count({
+      where: {
+        societyId: context.societyId,
+        date: { gte: today },
+        status: 'present',
+        outTime: null,
+        staff: { role: 'security_guard' }
+      }
+    });
+
+    const mapped = sosAlerts.map(a => ({
+      id: a.ticketNumber,
+      time: a.createdAt.toISOString(),
+      type: 'SOS Alert',
+      location: a.flat.flatNumber,
+      status: a.status
+    }));
+
+    return { success: true, data: { activeSosAlerts: mapped.length, guardsOnDuty, alerts: mapped } };
+  }
 }

@@ -39,14 +39,14 @@ export default function PhoneEntryScreen() {
       >
         <View style={styles.topSection}>
           <View style={styles.logoPlaceholder}>
-            <Text style={styles.logoText}>SocietyOS</Text>
+            <Text style={styles.logoText}>Habita</Text>
           </View>
-          <Text style={styles.welcomeText}>Welcome to your community</Text>
+          <Text style={styles.welcomeText}>Welcome home</Text>
         </View>
         
         <View style={styles.bottomSection}>
           <Text style={styles.title}>Log in or Sign up</Text>
-          <Text style={styles.subtitle}>Enter your phone number to get started</Text>
+          <Text style={styles.subtitle}>Enter your phone number to continue</Text>
           
           <View style={styles.inputWrapper}>
             <Text style={styles.prefix}>+91</Text>
