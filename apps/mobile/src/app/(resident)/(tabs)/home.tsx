@@ -3,9 +3,10 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Dimensions, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
-import { Bell, CreditCard, Wrench, FileText, Calendar, Sparkles, ChevronRight, LogOut, CheckCircle2, Shield, UserCheck } from 'lucide-react-native';
+import { Bell, CreditCard, Wrench, FileText, Calendar, Sparkles, ChevronRight, LogOut, CheckCircle2, Shield, UserCheck, Megaphone } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius, shadows } from '@societyos/ui-tokens';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiClient } from '../../../lib/api-client';
 import { useResidentStore } from '../../../store/resident-store';
 
@@ -14,6 +15,7 @@ const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [userName, setUserName] = useState('Resident');
   const [flatText, setFlatText] = useState('Select Flat');
   const [isPending, setIsPending] = useState(false);
@@ -77,7 +79,7 @@ export default function HomeScreen() {
           colors={['#064E3B', '#022C22']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
+          style={[styles.headerGradient, { paddingTop: Math.max(insets.top, 20) }]}
         >
           <SafeAreaView>
             <View style={styles.headerTop}>
@@ -210,6 +212,33 @@ export default function HomeScreen() {
                   <Text style={styles.quickActionLabel}>SOS</Text>
                 </TouchableOpacity>
               </View>
+
+              <View style={styles.recentActivityHeader}>
+                <Text style={styles.sectionTitle}>Notice Board</Text>
+                <TouchableOpacity onPress={() => router.push('/(resident)/notices')}>
+                  <Text style={styles.viewAllText}>View All</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.noticeCard}>
+                <View style={styles.noticeIconBg}>
+                  <Megaphone size={20} color={colors.info.main} />
+                </View>
+                <View style={styles.noticeContent}>
+                  <Text style={styles.noticeTitle}>Annual General Meeting</Text>
+                  <Text style={styles.noticeDate}>Tomorrow, 10:00 AM</Text>
+                </View>
+              </View>
+
+              <View style={styles.noticeCard}>
+                <View style={[styles.noticeIconBg, { backgroundColor: colors.warning.light + '40' }]}>
+                  <Wrench size={20} color={colors.warning.main} />
+                </View>
+                <View style={styles.noticeContent}>
+                  <Text style={styles.noticeTitle}>Water Supply Maintenance</Text>
+                  <Text style={styles.noticeDate}>Today, 2:00 PM - 5:00 PM</Text>
+                </View>
+              </View>
             </>
           )}
         </View>
@@ -312,4 +341,11 @@ const styles = StyleSheet.create({
   switcherIconText: { ...typography.h3, color: colors.green[700] },
   switcherItemTitle: { ...typography.body, fontWeight: '700', color: colors.gray[900] },
   switcherItemSubtitle: { ...typography.caption, color: colors.gray[500] },
+  recentActivityHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
+  viewAllText: { ...typography.caption, color: colors.green[700], fontWeight: '600' },
+  noticeCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.gray[200] },
+  noticeIconBg: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.info.light + '40', justifyContent: 'center', alignItems: 'center', marginRight: spacing.md },
+  noticeContent: { flex: 1 },
+  noticeTitle: { ...typography.body, fontWeight: '600', color: colors.gray[900], marginBottom: 2 },
+  noticeDate: { ...typography.caption, color: colors.gray[500] },
 });

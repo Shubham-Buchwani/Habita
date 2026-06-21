@@ -31,6 +31,28 @@ export default function AmenitiesScreen() {
           <Text style={styles.infoText}>Tap on an amenity to book a slot. Timings are subject to change.</Text>
         </View>
 
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>My Bookings</Text>
+          <TouchableOpacity>
+            <Text style={styles.viewAllText}>View History</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={[styles.card, { borderColor: colors.green[200], backgroundColor: colors.green[50] }]}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>Clubhouse</Text>
+            <View style={[styles.statusBadge, { backgroundColor: colors.green[100] }]}>
+              <Text style={[styles.statusText, { color: colors.green[700] }]}>Confirmed</Text>
+            </View>
+          </View>
+          <View style={styles.cardDetails}>
+            <Text style={styles.detailText}>⏱️ Tomorrow, 6:00 PM - 8:00 PM</Text>
+            <Text style={styles.detailText}>🎫 Booking #BK-9021</Text>
+          </View>
+        </View>
+
+        <Text style={[styles.sectionTitle, { marginTop: spacing.md, marginBottom: spacing.md }]}>All Amenities</Text>
+
         {AMENITIES.map((amenity) => (
           <TouchableOpacity key={amenity.id} style={styles.card}>
             <View style={styles.cardHeader}>
@@ -128,5 +150,20 @@ const styles = StyleSheet.create({
   detailText: {
     ...typography.caption,
     color: colors.gray[600],
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  sectionTitle: {
+    ...typography.h3,
+    color: colors.gray[900],
+  },
+  viewAllText: {
+    ...typography.caption,
+    color: colors.green[700],
+    fontWeight: '600',
   },
 });

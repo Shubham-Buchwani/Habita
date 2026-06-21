@@ -79,62 +79,71 @@ export const typography = {
   // ── Font Families ─────────────────────────
   // System fonts: Inter/SF Pro on iOS, Roboto on Android
   fontFamily: {
-    regular: 'System',
-    bold: 'System',
+    regular: 'Inter_400Regular',
+    bold: 'Inter_700Bold',
     mono: 'JetBrains Mono', // For ticket IDs, payment refs, amounts
     hindi: 'Noto Sans Devanagari',
   },
 
   // ── Type Scale ────────────────────────────
   display: {
+    fontFamily: 'Inter_700Bold',
     fontSize: 28,
     fontWeight: '700' as const,
     lineHeight: 36,
     color: colors.green[700],
   },
   h1: {
+    fontFamily: 'Inter_700Bold',
     fontSize: 20,
     fontWeight: '700' as const,
     lineHeight: 28,
     color: colors.green[700],
   },
   h2: {
+    fontFamily: 'Inter_700Bold',
     fontSize: 16,
     fontWeight: '700' as const,
     lineHeight: 22,
     color: colors.green[700],
   },
   h3: {
+    fontFamily: 'Inter_600SemiBold',
     fontSize: 14,
     fontWeight: '600' as const,
     lineHeight: 20,
     color: colors.green[600],
   },
   bodyLarge: {
+    fontFamily: 'Inter_400Regular',
     fontSize: 15,
     fontWeight: '400' as const,
     lineHeight: 22,
     color: colors.gray[800],
   },
   body: {
+    fontFamily: 'Inter_400Regular',
     fontSize: 13,
     fontWeight: '400' as const,
     lineHeight: 19,
     color: colors.gray[800],
   },
   bodySmall: {
+    fontFamily: 'Inter_400Regular',
     fontSize: 12,
     fontWeight: '400' as const,
     lineHeight: 17,
     color: colors.gray[600],
   },
   caption: {
+    fontFamily: 'Inter_400Regular',
     fontSize: 11,
     fontWeight: '400' as const,
     lineHeight: 15,
     color: colors.gray[600],
   },
   label: {
+    fontFamily: 'Inter_700Bold',
     fontSize: 11,
     fontWeight: '700' as const,
     lineHeight: 15,
@@ -143,6 +152,7 @@ export const typography = {
     letterSpacing: 0.5,
   },
   button: {
+    fontFamily: 'Inter_700Bold',
     fontSize: 14,
     fontWeight: '700' as const,
     lineHeight: 20,
