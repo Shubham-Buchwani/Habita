@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native';
@@ -74,6 +75,7 @@ function getCategoryColor(cat: string) {
 }
 
 export default function CommunityScreen() {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'feed' | 'notices' | 'polls'>('feed');
   const { data: feed, isLoading: feedLoading } = useCommunityFeed();
   const { data: notices, isLoading: noticesLoading } = useNotices();
@@ -88,7 +90,7 @@ export default function CommunityScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Community</Text>
+        <Text style={styles.headerTitle}>{t('community')}</Text>
       </View>
 
       <View style={styles.tabBar}>
@@ -121,7 +123,7 @@ export default function CommunityScreen() {
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
-              <Text style={styles.emptyText}>No posts yet. Be the first to share!</Text>
+              <Text style={styles.emptyText}>{t('no_posts_yet_be_the_first_to_s')}</Text>
             }
           />
         )
@@ -151,7 +153,7 @@ export default function CommunityScreen() {
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             ListEmptyComponent={
-              <Text style={styles.emptyText}>No notices yet.</Text>
+              <Text style={styles.emptyText}>{t('no_notices_yet')}</Text>
             }
           />
         )
@@ -201,7 +203,7 @@ const PollCard = ({ question, options, results }: { question: string; options: s
           )}
         </TouchableOpacity>
       ))}
-      {voted && <Text style={styles.pollThanks}>✅ Thanks for voting!</Text>}
+      {voted && <Text style={styles.pollThanks}>{t('thanks_for_voting')}</Text>}
     </Animated.View>
   );
 };

@@ -46,6 +46,34 @@ export default function DashboardHome() {
           </div>
         </div>
       )}
+
+      {/* AI Complaint Insights */}
+      <div style={{ marginTop: '32px' }}>
+        <h2 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          ✨ AI Complaint Insights
+        </h2>
+        <AIInsightsWidget />
+      </div>
+    </div>
+  );
+}
+
+function AIInsightsWidget() {
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['aiComplaintSummary'],
+    queryFn: async () => {
+      const response = await apiClient.post('/ai/committee/summarize-complaints');
+      return response.data.data;
+    },
+    retry: false
+  });
+
+  if (isLoading) return <div className="glass-panel"><p style={{ color: 'var(--text-muted)' }}>Analyzing active complaints...</p></div>;
+  if (isError) return <div className="glass-panel"><p style={{ color: '#EF4444' }}>Failed to generate AI insights.</p></div>;
+
+  return (
+    <div className="glass-panel" style={{ backgroundColor: 'rgba(74, 222, 128, 0.05)', border: '1px solid rgba(74, 222, 128, 0.2)' }}>
+      <p style={{ whiteSpace: 'pre-wrap', lineHeight: '1.6', color: 'rgba(255,255,255,0.9)' }}>{data}</p>
     </div>
   );
 }

@@ -140,6 +140,7 @@ model User {
   lastInboundWaAt    DateTime? @map("last_inbound_wa_at") @db.Timestamptz // For 24hr window tracking
   fcmToken           String?   @map("fcm_token")
   isActive           Boolean   @default(true) @map("is_active")
+  isSystemAdmin      Boolean   @default(false) @map("is_system_admin")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   // Relations

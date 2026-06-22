@@ -7,10 +7,12 @@ import { colors, spacing, typography, borderRadius } from '@societyos/ui-tokens'
 import { useResidentStore } from '../../../store/resident-store';
 import { useRouter } from 'expo-router';
 import { apiClient } from '../../../lib/api-client';
+import { useTranslation } from 'react-i18next';
 
 export default function ProfileScreen() {
   const { activeFlatId, availableFlats, clearSession } = useResidentStore();
   const router = useRouter();
+  const { t } = useTranslation();
   const [user, setUser] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -54,11 +56,7 @@ export default function ProfileScreen() {
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
 
   const handleSettings = () => {
-    if (Platform.OS === 'web') {
-      window.alert('App settings will be available in a future update.');
-    } else {
-      Alert.alert('Coming Soon', 'App settings will be available in a future update.');
-    }
+    router.push('/(resident)/settings');
   };
 
   const handleSupport = () => {
@@ -89,7 +87,7 @@ export default function ProfileScreen() {
 
         {/* Current Flat Info */}
         <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.section}>
-          <Text style={styles.sectionTitle}>Current Flat</Text>
+          <Text style={styles.sectionTitle}>{t('current_flat')}</Text>
           <View style={styles.flatCard}>
             <View style={styles.flatIcon}>
               <Building2 size={24} color={colors.green[700]} />
@@ -104,14 +102,14 @@ export default function ProfileScreen() {
 
         {/* Menu Options */}
         <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.section}>
-          <Text style={styles.sectionTitle}>Settings</Text>
+          <Text style={styles.sectionTitle}>{t('settings')}</Text>
           <View style={styles.menuCard}>
             
             <TouchableOpacity style={styles.menuItem} onPress={() => setIsSwitcherOpen(true)}>
               <View style={[styles.menuIcon, { backgroundColor: colors.info.light + '40' }]}>
                 <Building2 size={20} color={colors.info.main} />
               </View>
-              <Text style={styles.menuText}>Switch Flat</Text>
+              <Text style={styles.menuText}>{t('switch_flat')}</Text>
               <ChevronRight size={20} color={colors.gray[400]} />
             </TouchableOpacity>
 
@@ -121,7 +119,7 @@ export default function ProfileScreen() {
               <View style={[styles.menuIcon, { backgroundColor: colors.gray[100] }]}>
                 <Settings size={20} color={colors.gray[700]} />
               </View>
-              <Text style={styles.menuText}>App Settings</Text>
+              <Text style={styles.menuText}>{t('settings')}</Text>
               <ChevronRight size={20} color={colors.gray[400]} />
             </TouchableOpacity>
 
@@ -131,7 +129,7 @@ export default function ProfileScreen() {
               <View style={[styles.menuIcon, { backgroundColor: colors.warning.light + '40' }]}>
                 <HelpCircle size={20} color={colors.warning.main} />
               </View>
-              <Text style={styles.menuText}>Help & Support</Text>
+              <Text style={styles.menuText}>{t('help_support')}</Text>
               <ChevronRight size={20} color={colors.gray[400]} />
             </TouchableOpacity>
 
@@ -142,7 +140,7 @@ export default function ProfileScreen() {
         <Animated.View entering={FadeInDown.delay(300).springify()} style={{ marginTop: spacing.xl }}>
           <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
             <LogOut size={20} color={colors.error.main} />
-            <Text style={styles.logoutText}>Log Out</Text>
+            <Text style={styles.logoutText}>{t('logout')}</Text>
           </TouchableOpacity>
         </Animated.View>
 
@@ -152,7 +150,7 @@ export default function ProfileScreen() {
         <View style={styles.switcherOverlay}>
           <TouchableOpacity style={styles.switcherBackdrop} onPress={() => setIsSwitcherOpen(false)} />
           <Animated.View entering={FadeInDown.springify()} style={styles.switcherModal}>
-            <Text style={styles.switcherTitle}>Switch Flat/Society</Text>
+            <Text style={styles.switcherTitle}>{t('switch_flat_society')}</Text>
             {user?.flats?.map((flat: any, idx: number) => (
               <TouchableOpacity 
                 key={idx} 
@@ -182,11 +180,11 @@ export default function ProfileScreen() {
               }}
             >
               <View style={[styles.switcherIcon, { backgroundColor: colors.gray[100] }]}>
-                <Text style={[styles.switcherIconText, { color: colors.gray[500], fontSize: 24 }]}>+</Text>
+                <Text style={[styles.switcherIconText, { color: colors.gray[500], fontSize: 24 }]}>{t('_153')}</Text>
               </View>
               <View>
-                <Text style={styles.switcherItemTitle}>Add New Property</Text>
-                <Text style={styles.switcherItemSubtitle}>Join another flat or society</Text>
+                <Text style={styles.switcherItemTitle}>{t('add_new_property')}</Text>
+                <Text style={styles.switcherItemSubtitle}>{t('join_another_flat_or_society')}</Text>
               </View>
             </TouchableOpacity>
 

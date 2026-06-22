@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform, Switch } from 'react-native';
@@ -7,6 +8,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAmenitySlots, useBookAmenity } from '../../../../hooks/useAmenities';
 
 export default function AmenityBookingScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   
@@ -63,7 +65,7 @@ export default function AmenityBookingScreen() {
 
       <ScrollView style={styles.content}>
         <View style={styles.dateSelector}>
-          <Text style={styles.sectionTitle}>Select Date</Text>
+          <Text style={styles.sectionTitle}>{t('select_date')}</Text>
           <View style={styles.dateRow}>
             {[0, 1, 2, 3, 4].map((offset) => {
               const d = new Date();
@@ -90,7 +92,7 @@ export default function AmenityBookingScreen() {
         </View>
 
         <View style={styles.slotsContainer}>
-          <Text style={styles.sectionTitle}>Available Slots</Text>
+          <Text style={styles.sectionTitle}>{t('available_slots')}</Text>
           
           {isLoading ? (
             <ActivityIndicator size="large" color={colors.green[700]} style={{ marginTop: 20 }} />
@@ -117,7 +119,7 @@ export default function AmenityBookingScreen() {
                       {slot.startTime}
                     </Text>
                     {slot.isBooked && (
-                      <Text style={{ fontSize: 10, color: colors.gray[400], marginTop: 4 }}>Full</Text>
+                      <Text style={{ fontSize: 10, color: colors.gray[400], marginTop: 4 }}>{t('full')}</Text>
                     )}
                   </TouchableOpacity>
                 );
@@ -128,11 +130,11 @@ export default function AmenityBookingScreen() {
 
         {hasFee && selectedSlot && (
           <View style={styles.paymentSection}>
-            <Text style={styles.sectionTitle}>Payment Options</Text>
+            <Text style={styles.sectionTitle}>{t('payment_options')}</Text>
             <View style={styles.toggleRow}>
               <View>
-                <Text style={styles.toggleLabel}>Add to Monthly Dues</Text>
-                <Text style={styles.toggleSub}>Pay later with your maintenance bill</Text>
+                <Text style={styles.toggleLabel}>{t('add_to_monthly_dues')}</Text>
+                <Text style={styles.toggleSub}>{t('pay_later_with_your_maintenanc')}</Text>
               </View>
               <Switch
                 value={addToDues}
@@ -147,7 +149,7 @@ export default function AmenityBookingScreen() {
 
       <View style={styles.footer}>
         <View style={styles.priceInfo}>
-          <Text style={styles.priceLabel}>Total Amount</Text>
+          <Text style={styles.priceLabel}>{t('total_amount')}</Text>
           <Text style={styles.priceValue}>
             ₹{data?.amenity?.feePerSlot || 0}
           </Text>

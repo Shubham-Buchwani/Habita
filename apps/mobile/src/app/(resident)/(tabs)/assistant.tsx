@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState, useRef } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -14,10 +15,11 @@ interface Message {
 }
 
 export default function AssistantScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState<Message[]>([
-    { id: 'initial', text: 'Hi there! I am your Society OS Assistant. How can I help you today?', isUser: false }
+    { id: 'initial', text: 'Hi there! I am your Habita AI Assistant. How can I help you today?', isUser: false }
   ]);
   const flatListRef = useRef<FlatList>(null);
   
@@ -85,7 +87,7 @@ export default function AssistantScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>AI Assistant</Text>
+        <Text style={styles.headerTitle}>{t('ai_assistant')}</Text>
       </View>
 
       <KeyboardAvoidingView 
@@ -107,7 +109,7 @@ export default function AssistantScreen() {
           <View style={styles.inputWrapper}>
             <TextInput
               style={styles.input}
-              placeholder="Ask anything..."
+              placeholder={t('ask_anything')}
               placeholderTextColor={colors.gray[400]}
               value={inputText}
               onChangeText={setInputText}

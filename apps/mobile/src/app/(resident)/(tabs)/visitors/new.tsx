@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Alert } from 'react-native';
@@ -7,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { useCreateVisitorPass } from '../../../../hooks/useVisitors';
 
 export default function NewVisitorScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const createPass = useCreateVisitorPass();
   
@@ -43,16 +45,16 @@ export default function NewVisitorScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
           <X size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>New Pass</Text>
+        <Text style={styles.headerTitle}>{t('new_pass')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <View style={styles.content}>
         <View style={styles.formGroup}>
-          <Text style={styles.label}>VISITOR NAME</Text>
+          <Text style={styles.label}>{t('visitor_name')}</Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. Amazon Delivery"
+            placeholder={t('e_g_amazon_delivery')}
             value={name}
             onChangeText={setName}
             autoFocus
@@ -60,10 +62,10 @@ export default function NewVisitorScreen() {
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={styles.label}>PHONE NUMBER (OPTIONAL)</Text>
+          <Text style={styles.label}>{t('phone_number_optional')}</Text>
           <TextInput
             style={styles.input}
-            placeholder="+91"
+            placeholder={t('91')}
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
@@ -71,7 +73,7 @@ export default function NewVisitorScreen() {
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={styles.label}>PURPOSE</Text>
+          <Text style={styles.label}>{t('purpose')}</Text>
           <View style={styles.purposeRow}>
             {['guest', 'delivery', 'service', 'cab'].map((p) => (
               <TouchableOpacity
@@ -88,7 +90,7 @@ export default function NewVisitorScreen() {
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={styles.label}>VALIDITY</Text>
+          <Text style={styles.label}>{t('validity')}</Text>
           <View style={styles.purposeRow}>
             {[2, 4, 12, 24].map((h) => (
               <TouchableOpacity

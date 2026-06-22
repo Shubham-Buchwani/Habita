@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -6,6 +7,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 
 export default function ProfileSetupScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [name, setName] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
@@ -42,14 +44,14 @@ export default function ProfileSetupScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Complete Profile</Text>
-          <Text style={styles.subtitle}>Help your community know you better</Text>
+          <Text style={styles.title}>{t('complete_profile')}</Text>
+          <Text style={styles.subtitle}>{t('help_your_community_know_you_b')}</Text>
         </View>
 
         <ScrollView style={styles.content}>
           <View style={styles.photoUploadContainer}>
             <TouchableOpacity style={styles.photoUploadBtn}>
-              <Text style={styles.photoUploadText}>Add Photo</Text>
+              <Text style={styles.photoUploadText}>{t('add_photo')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -57,7 +59,7 @@ export default function ProfileSetupScreen() {
             label="Full Name *"
             value={name}
             onChangeText={setName}
-            placeholder="e.g. Rahul Sharma"
+            placeholder={t('e_g_rahul_sharma')}
             autoCapitalize="words"
           />
 
@@ -65,7 +67,7 @@ export default function ProfileSetupScreen() {
             label="Emergency Contact Number"
             value={emergencyContact}
             onChangeText={setEmergencyContact}
-            placeholder="10-digit number"
+            placeholder={t('10_digit_number')}
             keyboardType="number-pad"
             maxLength={10}
           />
@@ -74,7 +76,7 @@ export default function ProfileSetupScreen() {
             label="Vehicle Registration (Optional)"
             value={vehicle}
             onChangeText={setVehicle}
-            placeholder="e.g. MH 12 AB 1234"
+            placeholder={t('e_g_mh_12_ab_1234')}
             autoCapitalize="characters"
           />
         </ScrollView>

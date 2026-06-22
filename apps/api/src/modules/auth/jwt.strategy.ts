@@ -52,6 +52,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       phoneNumber: user.phoneNumber,
       societyId,
       role: role as any,
+      isSystemAdmin: (user as any).isSystemAdmin,
     };
   }
 }

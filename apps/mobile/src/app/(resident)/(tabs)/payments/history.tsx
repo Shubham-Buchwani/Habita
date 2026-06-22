@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -7,6 +8,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { usePaymentHistory } from '../../../../hooks/useBilling';
 
 export default function PaymentHistoryScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { data: history, isLoading } = usePaymentHistory();
 
@@ -26,7 +28,7 @@ export default function PaymentHistoryScreen() {
         <View style={styles.divider} />
         <TouchableOpacity style={styles.downloadBtn}>
           <Download size={16} color={colors.green[700]} />
-          <Text style={styles.downloadText}>Download Receipt</Text>
+          <Text style={styles.downloadText}>{t('download_receipt')}</Text>
         </TouchableOpacity>
       </View>
     </Animated.View>
@@ -38,7 +40,7 @@ export default function PaymentHistoryScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Payment History</Text>
+        <Text style={styles.headerTitle}>{t('payment_history')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -54,9 +56,7 @@ export default function PaymentHistoryScreen() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <Text style={{ textAlign: 'center', color: colors.gray[500], marginTop: 40 }}>
-              No past payments found.
-            </Text>
+            <Text style={{ textAlign: 'center', color: colors.gray[500], marginTop: 40 }}>{t('no_past_payments_found')}</Text>
           }
         />
       )}

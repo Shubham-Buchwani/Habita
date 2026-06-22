@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
@@ -32,7 +33,7 @@ const PassCard = ({ item, index, onCancel }: any) => {
 
       <View style={styles.cardBody}>
         <View style={styles.codeContainer}>
-          <Text style={styles.codeLabel}>ENTRY CODE</Text>
+          <Text style={styles.codeLabel}>{t('entry_code')}</Text>
           <Text style={[styles.codeText, !isActive && { color: colors.gray[400], textDecorationLine: 'line-through' }]}>
             {item.entryCode}
           </Text>
@@ -55,7 +56,7 @@ const PassCard = ({ item, index, onCancel }: any) => {
         {isActive && (
           <TouchableOpacity onPress={() => onCancel(item.id)} style={styles.cancelBtn}>
             <XCircle size={16} color={colors.error.main} />
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Text style={styles.cancelText}>{t('cancel')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -64,6 +65,7 @@ const PassCard = ({ item, index, onCancel }: any) => {
 };
 
 export default function VisitorsScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'active' | 'past'>('active');
   const { data: passes, isLoading } = useVisitorPasses();
@@ -85,7 +87,7 @@ export default function VisitorsScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Visitors</Text>
+        <Text style={styles.headerTitle}>{t('visitors')}</Text>
         <TouchableOpacity onPress={() => router.push('/visitors/new')} style={styles.addBtn}>
           <Plus size={20} color={colors.green[700]} />
         </TouchableOpacity>
@@ -96,13 +98,13 @@ export default function VisitorsScreen() {
           style={[styles.tab, activeTab === 'active' && styles.activeTab]}
           onPress={() => setActiveTab('active')}
         >
-          <Text style={[styles.tabText, activeTab === 'active' && styles.activeTabText]}>Active</Text>
+          <Text style={[styles.tabText, activeTab === 'active' && styles.activeTabText]}>{t('active')}</Text>
         </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.tab, activeTab === 'past' && styles.activeTab]}
           onPress={() => setActiveTab('past')}
         >
-          <Text style={[styles.tabText, activeTab === 'past' && styles.activeTabText]}>Past</Text>
+          <Text style={[styles.tabText, activeTab === 'past' && styles.activeTabText]}>{t('past')}</Text>
         </TouchableOpacity>
       </View>
 

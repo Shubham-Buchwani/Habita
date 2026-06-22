@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
@@ -8,6 +9,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useAmenities } from '../../../../hooks/useAmenities';
 
 export default function AmenitiesScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { data: amenities, isLoading } = useAmenities();
 
@@ -17,7 +19,7 @@ export default function AmenitiesScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Amenities</Text>
+        <Text style={styles.headerTitle}>{t('amenities')}</Text>
         <TouchableOpacity onPress={() => router.push('/amenities/bookings')} style={styles.myBookingsBtn}>
           <Calendar size={20} color={colors.green[700]} />
         </TouchableOpacity>
@@ -29,7 +31,7 @@ export default function AmenitiesScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.infoBox}>
             <Info size={20} color={colors.info.main} style={{ marginRight: 8 }} />
-            <Text style={styles.infoText}>Tap on an amenity to book a slot. Some amenities may require committee approval.</Text>
+            <Text style={styles.infoText}>{t('tap_on_an_amenity_to_book_a_sl_599')}</Text>
           </View>
 
           {amenities?.map((amenity: any, index: number) => (

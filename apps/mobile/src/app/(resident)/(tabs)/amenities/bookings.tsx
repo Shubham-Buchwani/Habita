@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
@@ -7,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { useMyBookings, useCancelBooking } from '../../../../hooks/useAmenities';
 
 export default function MyBookingsScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { data: bookings, isLoading } = useMyBookings();
   const cancelBooking = useCancelBooking();
@@ -17,7 +19,7 @@ export default function MyBookingsScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Bookings</Text>
+        <Text style={styles.headerTitle}>{t('my_bookings')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -30,7 +32,7 @@ export default function MyBookingsScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <Text style={{ textAlign: 'center', color: colors.gray[500], marginTop: 40 }}>No bookings found.</Text>
+            <Text style={{ textAlign: 'center', color: colors.gray[500], marginTop: 40 }}>{t('no_bookings_found')}</Text>
           }
           renderItem={({ item }) => {
             const isPast = new Date(item.slotEnd).getTime() < Date.now();
@@ -61,7 +63,7 @@ export default function MyBookingsScreen() {
                     onPress={() => cancelBooking.mutate(item.id)}
                   >
                     <XCircle size={16} color={colors.error.main} />
-                    <Text style={styles.cancelText}>Cancel Booking</Text>
+                    <Text style={styles.cancelText}>{t('cancel_booking')}</Text>
                   </TouchableOpacity>
                 )}
               </View>

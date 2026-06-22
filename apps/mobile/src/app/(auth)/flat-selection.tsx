@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -5,6 +6,7 @@ import { colors, spacing, typography, borderRadius } from '@societyos/ui-tokens'
 import { Button } from '../../components/ui/Button';
 
 export default function FlatSelectionScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { societyId } = useLocalSearchParams<{ societyId: string }>();
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
@@ -44,14 +46,14 @@ export default function FlatSelectionScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>← Back</Text>
+          <Text style={styles.backText}>{t('back')}</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Select your Flat</Text>
-        <Text style={styles.subtitle}>Choose your block and flat number</Text>
+        <Text style={styles.title}>{t('select_your_flat')}</Text>
+        <Text style={styles.subtitle}>{t('choose_your_block_and_flat_num')}</Text>
       </View>
 
       <ScrollView style={styles.content}>
-        <Text style={styles.sectionTitle}>Block / Tower</Text>
+        <Text style={styles.sectionTitle}>{t('block_tower')}</Text>
         <View style={styles.grid}>
           {loading ? (
             <ActivityIndicator size="small" color={colors.green[500]} />
@@ -83,7 +85,7 @@ export default function FlatSelectionScreen() {
 
         {selectedBlock && (
           <>
-            <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>Flat Number</Text>
+            <Text style={[styles.sectionTitle, { marginTop: spacing.xl }]}>{t('flat_number')}</Text>
             <View style={styles.grid}>
               {availableFlats.map((flat: any) => (
                 <TouchableOpacity

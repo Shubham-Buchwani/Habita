@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Alert } from 'react-native';
@@ -7,6 +8,7 @@ import { useRouter } from 'expo-router';
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 export default function SecurityScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [sosSent, setSosSent] = useState(false);
 
@@ -49,13 +51,13 @@ export default function SecurityScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Emergency & Security</Text>
+        <Text style={styles.headerTitle}>{t('emergency_security')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <View style={styles.content}>
         <Animated.View entering={FadeInDown.springify()} style={styles.sosContainer}>
-          <Text style={styles.sosPrompt}>Tap in case of emergency</Text>
+          <Text style={styles.sosPrompt}>{t('tap_in_case_of_emergency')}</Text>
           <Animated.View style={[styles.sosButtonContainer, pulseStyle]}>
             <TouchableOpacity 
               style={[styles.sosButton, sosSent && styles.sosButtonActive]}
@@ -67,19 +69,19 @@ export default function SecurityScreen() {
               <Text style={styles.sosText}>{sosSent ? 'SENDING...' : 'SOS'}</Text>
             </TouchableOpacity>
           </Animated.View>
-          <Text style={styles.sosWarning}>Alerts Security & Committee</Text>
+          <Text style={styles.sosWarning}>{t('alerts_security_committee')}</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.contactsSection}>
-          <Text style={styles.sectionTitle}>Quick Contacts</Text>
+          <Text style={styles.sectionTitle}>{t('quick_contacts')}</Text>
           
           <TouchableOpacity style={styles.contactCard}>
             <View style={[styles.iconBox, { backgroundColor: colors.info.light + '40' }]}>
               <Phone size={24} color={colors.info.main} />
             </View>
             <View style={styles.contactInfo}>
-              <Text style={styles.contactTitle}>Main Gate Security</Text>
-              <Text style={styles.contactNumber}>+91 99999 00000</Text>
+              <Text style={styles.contactTitle}>{t('main_gate_security')}</Text>
+              <Text style={styles.contactNumber}>{t('91_99999_00000')}</Text>
             </View>
           </TouchableOpacity>
 
@@ -88,8 +90,8 @@ export default function SecurityScreen() {
               <Ambulance size={24} color={colors.error.main} />
             </View>
             <View style={styles.contactInfo}>
-              <Text style={styles.contactTitle}>Nearest Hospital</Text>
-              <Text style={styles.contactNumber}>102</Text>
+              <Text style={styles.contactTitle}>{t('nearest_hospital')}</Text>
+              <Text style={styles.contactNumber}>{t('102')}</Text>
             </View>
           </TouchableOpacity>
 
@@ -98,8 +100,8 @@ export default function SecurityScreen() {
               <Flame size={24} color={colors.warning.main} />
             </View>
             <View style={styles.contactInfo}>
-              <Text style={styles.contactTitle}>Fire Department</Text>
-              <Text style={styles.contactNumber}>101</Text>
+              <Text style={styles.contactTitle}>{t('fire_department')}</Text>
+              <Text style={styles.contactNumber}>{t('101')}</Text>
             </View>
           </TouchableOpacity>
         </Animated.View>

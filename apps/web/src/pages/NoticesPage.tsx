@@ -117,12 +117,31 @@ export default function NoticesPage() {
                 </select>
               </div>
               <div>
-                <label style={{ display: 'block', marginBottom: 8, color: 'var(--text-muted)' }}>Content</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <label style={{ color: 'var(--text-muted)' }}>Content (Draft notes or full notice)</label>
+                  <button 
+                    type="button" 
+                    onClick={async () => {
+                      if (!formData.content) return alert('Enter some rough notes first!');
+                      try {
+                        const res = await apiClient.post('/ai/committee/draft-notice', { prompt: formData.content });
+                        if (res.data?.success) {
+                          setFormData({ ...formData, content: res.data.data });
+                        }
+                      } catch (err) {
+                        alert('Failed to generate notice');
+                      }
+                    }}
+                    style={{ color: '#4ADE80', background: 'transparent', border: 'none', cursor: 'pointer', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}
+                  >
+                    ✨ Draft with AI
+                  </button>
+                </div>
                 <textarea 
                   value={formData.content}
                   onChange={e => setFormData({...formData, content: e.target.value})}
                   required
-                  rows={4}
+                  rows={8}
                   style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.05)', color: 'white' }}
                 />
               </div>

@@ -3,8 +3,10 @@ import { Tabs } from 'expo-router';
 import { colors, typography } from '@societyos/ui-tokens';
 import { Platform } from 'react-native';
 import { Home, LayoutGrid, Users, User } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 
 export default function TabsLayout() {
+  const { t } = useTranslation();
   return (
     <Tabs
       screenOptions={{
@@ -30,7 +32,7 @@ export default function TabsLayout() {
         name="home"
         options={{
           href: '/home',
-          title: 'Home',
+          title: t('home'),
           tabBarIcon: ({ color }) => <Home color={color} size={22} />,
         }}
       />
@@ -46,7 +48,7 @@ export default function TabsLayout() {
         name="community"
         options={{
           href: '/community',
-          title: 'Community',
+          title: t('community'),
           tabBarIcon: ({ color }) => <Users color={color} size={22} />,
         }}
       />
@@ -54,7 +56,7 @@ export default function TabsLayout() {
         name="profile"
         options={{
           href: '/profile',
-          title: 'Profile',
+          title: t('profile'),
           tabBarIcon: ({ color }) => <User color={color} size={22} />,
         }}
       />

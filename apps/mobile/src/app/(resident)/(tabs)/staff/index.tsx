@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native';
@@ -8,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useStaffList } from '../../../../hooks/useStaff';
 
 export default function StaffListScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { data: staff, isLoading } = useStaffList();
   const [search, setSearch] = useState('');
@@ -23,7 +25,7 @@ export default function StaffListScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Staff & Help</Text>
+        <Text style={styles.headerTitle}>{t('staff_help')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -31,7 +33,7 @@ export default function StaffListScreen() {
         <Search size={20} color={colors.gray[400]} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by name or role..."
+          placeholder={t('search_by_name_or_role')}
           value={search}
           onChangeText={setSearch}
         />
@@ -62,7 +64,7 @@ export default function StaffListScreen() {
                       <Text style={styles.role}>{item.role.replace('_', ' ').toUpperCase()}</Text>
                       <View style={styles.ratingRow}>
                         <Star size={12} color="#F59E0B" fill="#F59E0B" />
-                        <Text style={styles.ratingText}>4.8</Text>
+                        <Text style={styles.ratingText}>{t('4_8')}</Text>
                       </View>
                     </View>
                   </View>

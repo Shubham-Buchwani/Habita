@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // In development, we use local IP for Android/iOS, or localhost for web
 // Replace with your actual local IP if testing on physical devices.
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001';
 
 export const apiClient = axios.create({
   baseURL: API_URL,

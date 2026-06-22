@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,6 +9,7 @@ import { Button } from '../../../../components/ui/Button';
 import { useComplaint } from '../../../../hooks/useComplaints';
 
 export default function ComplaintDetailScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   
@@ -60,12 +62,12 @@ export default function ComplaintDetailScreen() {
 
           <View style={styles.divider} />
 
-          <Text style={styles.sectionTitle}>Description</Text>
+          <Text style={styles.sectionTitle}>{t('description')}</Text>
           <Text style={styles.descText}>{complaint.description}</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.timelineSection}>
-          <Text style={styles.sectionTitle}>Status Timeline</Text>
+          <Text style={styles.sectionTitle}>{t('status_timeline')}</Text>
           
           {(complaint.updates || []).map((update: any, index: number) => {
              const isLast = index === complaint.updates.length - 1;
@@ -85,11 +87,11 @@ export default function ComplaintDetailScreen() {
 
         {isResolved && (
           <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.ratingSection}>
-            <Text style={styles.ratingTitle}>How was the service?</Text>
+            <Text style={styles.ratingTitle}>{t('how_was_the_service')}</Text>
             <View style={styles.starsRow}>
               {[1, 2, 3, 4, 5].map(star => (
                 <TouchableOpacity key={star} style={styles.star}>
-                  <Text style={{ fontSize: 32 }}>⭐</Text>
+                  <Text style={{ fontSize: 32 }}>{t('_826')}</Text>
                 </TouchableOpacity>
               ))}
             </View>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Dimensions, ActivityIndicator, Alert, Platform } from 'react-native';
@@ -9,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { usePendingInvoices, usePaymentHistory, useCreatePaymentOrder, useVerifyPayment } from '../../../../hooks/useBilling';
 
 export default function PaymentsScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { data: pendingInvoices, isLoading: pendingLoading } = usePendingInvoices();
   const { data: paymentHistory, isLoading: historyLoading } = usePaymentHistory();
@@ -80,7 +82,7 @@ export default function PaymentsScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Payments</Text>
+          <Text style={styles.headerTitle}>{t('payments')}</Text>
         </View>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <ActivityIndicator size="large" color={colors.green[700]} />
@@ -95,13 +97,13 @@ export default function PaymentsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Payments</Text>
+        <Text style={styles.headerTitle}>{t('payments')}</Text>
         <TouchableOpacity 
           style={styles.historyBtn}
           onPress={() => router.push('/(resident)/(tabs)/payments/history')}
         >
           <Receipt size={20} color={colors.green[700]} />
-          <Text style={styles.historyText}>History</Text>
+          <Text style={styles.historyText}>{t('history')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -126,7 +128,7 @@ export default function PaymentsScreen() {
               </View>
 
               <View style={styles.amountSection}>
-                <Text style={styles.amountLabel}>Total Outstanding</Text>
+                <Text style={styles.amountLabel}>{t('total_outstanding')}</Text>
                 <Text style={styles.amountValue}>₹{Number(pendingInvoice.totalDue).toLocaleString()}</Text>
                 <Text style={styles.dueDate}>Due: {new Date(pendingInvoice.dueDate).toLocaleDateString()}</Text>
               </View>
@@ -138,7 +140,7 @@ export default function PaymentsScreen() {
                 </View>
                 {Number(pendingInvoice.lateFeeApplied) > 0 && (
                   <View style={styles.breakdownRow}>
-                    <Text style={styles.breakdownLabel}>Late Payment Penalty</Text>
+                    <Text style={styles.breakdownLabel}>{t('late_payment_penalty')}</Text>
                     <Text style={styles.breakdownVal}>₹{Number(pendingInvoice.lateFeeApplied).toLocaleString()}</Text>
                   </View>
                 )}
@@ -161,8 +163,8 @@ export default function PaymentsScreen() {
           <Animated.View entering={FadeInDown.delay(100).springify()} style={[styles.dueCard, { borderColor: colors.success.main, backgroundColor: colors.success.light + '20' }]}>
              <View style={{ alignItems: 'center', padding: spacing.md }}>
                <CheckCircle2 size={48} color={colors.success.main} style={{ marginBottom: spacing.sm }} />
-               <Text style={{ ...typography.h3, color: colors.gray[900] }}>All Cleared!</Text>
-               <Text style={{ ...typography.body, color: colors.gray[600], textAlign: 'center', marginTop: 4 }}>You have no pending maintenance dues.</Text>
+               <Text style={{ ...typography.h3, color: colors.gray[900] }}>{t('all_cleared')}</Text>
+               <Text style={{ ...typography.body, color: colors.gray[600], textAlign: 'center', marginTop: 4 }}>{t('you_have_no_pending_maintenanc')}</Text>
              </View>
           </Animated.View>
         )}
@@ -170,7 +172,7 @@ export default function PaymentsScreen() {
         {/* All Pending Invoices */}
         {pendingInvoices && pendingInvoices.length > 1 && (
           <Animated.View entering={FadeInDown.delay(200).springify()} style={{ marginTop: spacing.xl }}>
-            <Text style={styles.sectionTitle}>Other Pending Invoices</Text>
+            <Text style={styles.sectionTitle}>{t('other_pending_invoices')}</Text>
             {pendingInvoices.slice(1).map((inv: any) => (
               <TouchableOpacity 
                 key={inv.id} 
@@ -193,7 +195,7 @@ export default function PaymentsScreen() {
         {/* Recent Transactions */}
         {recentTxns.length > 0 && (
           <Animated.View entering={FadeInDown.delay(300).springify()} style={{ marginTop: spacing.xl }}>
-            <Text style={styles.sectionTitle}>Recent Transactions</Text>
+            <Text style={styles.sectionTitle}>{t('recent_transactions')}</Text>
             
             {recentTxns.map((txn: any) => (
               <View style={styles.transactionCard} key={txn.id}>
@@ -209,7 +211,7 @@ export default function PaymentsScreen() {
             ))}
 
             <TouchableOpacity style={styles.viewAllBtn} onPress={() => router.push('/(resident)/(tabs)/payments/history')}>
-              <Text style={styles.viewAllText}>View all history</Text>
+              <Text style={styles.viewAllText}>{t('view_all_history')}</Text>
             </TouchableOpacity>
           </Animated.View>
         )}

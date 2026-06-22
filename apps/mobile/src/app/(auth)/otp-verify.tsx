@@ -6,8 +6,10 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { apiClient } from '../../lib/api-client';
 import { useResidentStore } from '../../store/resident-store';
+import { useTranslation } from 'react-i18next';
 
 export default function OtpVerifyScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<{ phone: string }>();
   const [otp, setOtp] = useState('');
@@ -80,18 +82,20 @@ export default function OtpVerifyScreen() {
       >
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Text style={styles.backText}>← Back</Text>
+            <Text style={styles.backText}>{t('back')}</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.content}>
-          <Text style={styles.title}>Verify OTP</Text>
-          <Text style={styles.subtitle}>Enter the 6-digit code sent to your number</Text>
+          <Text style={styles.title}>{t('verify_otp', { defaultValue: 'Verify OTP' })}</Text>
+          <Text style={styles.subtitle}>
+            {t('enter_code_sent_to', { defaultValue: 'Enter the 6-digit code sent to' })} {params.phone}
+          </Text>
           
           <Input
             value={otp}
             onChangeText={setOtp}
-            placeholder="• • • • • •"
+            placeholder={t('_778')}
             keyboardType="number-pad"
             maxLength={6}
             style={styles.otpInput}
@@ -99,18 +103,18 @@ export default function OtpVerifyScreen() {
           />
           
           <View style={styles.resendContainer}>
-            <Text style={styles.resendText}>Didn't receive the code? </Text>
+            <Text style={styles.resendText}>{t('didnt_receive_code', { defaultValue: "Didn't receive code?" })} </Text>
             {timer > 0 ? (
-              <Text style={styles.timerText}>Resend in {timer}s</Text>
+              <Text style={styles.timerText}>{t('resend_in', { defaultValue: 'Resend in' })} {timer}s</Text>
             ) : (
-              <TouchableOpacity onPress={() => setTimer(30)}>
-                <Text style={styles.resendLink}>Resend now</Text>
+              <TouchableOpacity onPress={() => setTimer(30)} disabled={isLoading}>
+                <Text style={styles.resendLink}>{t('resend_otp', { defaultValue: 'Resend OTP' })}</Text>
               </TouchableOpacity>
             )}
           </View>
           
           <Button 
-            label="Verify & Continue" 
+            label={t('verify_and_continue', { defaultValue: 'Verify & Continue' })} 
             onPress={handleVerify}
             isLoading={isLoading}
             disabled={otp.length < 6}

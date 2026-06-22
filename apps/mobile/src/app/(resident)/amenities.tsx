@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView } from 'react-native';
@@ -13,6 +14,7 @@ const AMENITIES = [
 ];
 
 export default function AmenitiesScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
 
   return (
@@ -21,37 +23,37 @@ export default function AmenitiesScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Amenities</Text>
+        <Text style={styles.headerTitle}>{t('amenities')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.infoBox}>
           <Info size={20} color={colors.info.main} style={{ marginRight: 8 }} />
-          <Text style={styles.infoText}>Tap on an amenity to book a slot. Timings are subject to change.</Text>
+          <Text style={styles.infoText}>{t('tap_on_an_amenity_to_book_a_sl')}</Text>
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>My Bookings</Text>
+          <Text style={styles.sectionTitle}>{t('my_bookings')}</Text>
           <TouchableOpacity>
-            <Text style={styles.viewAllText}>View History</Text>
+            <Text style={styles.viewAllText}>{t('view_history')}</Text>
           </TouchableOpacity>
         </View>
 
         <View style={[styles.card, { borderColor: colors.green[200], backgroundColor: colors.green[50] }]}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Clubhouse</Text>
+            <Text style={styles.cardTitle}>{t('clubhouse')}</Text>
             <View style={[styles.statusBadge, { backgroundColor: colors.green[100] }]}>
-              <Text style={[styles.statusText, { color: colors.green[700] }]}>Confirmed</Text>
+              <Text style={[styles.statusText, { color: colors.green[700] }]}>{t('confirmed')}</Text>
             </View>
           </View>
           <View style={styles.cardDetails}>
-            <Text style={styles.detailText}>⏱️ Tomorrow, 6:00 PM - 8:00 PM</Text>
-            <Text style={styles.detailText}>🎫 Booking #BK-9021</Text>
+            <Text style={styles.detailText}>{t('tomorrow_6_00_pm_8_00_pm')}</Text>
+            <Text style={styles.detailText}>{t('booking_bk_9021')}</Text>
           </View>
         </View>
 
-        <Text style={[styles.sectionTitle, { marginTop: spacing.md, marginBottom: spacing.md }]}>All Amenities</Text>
+        <Text style={[styles.sectionTitle, { marginTop: spacing.md, marginBottom: spacing.md }]}>{t('all_amenities')}</Text>
 
         {AMENITIES.map((amenity) => (
           <TouchableOpacity key={amenity.id} style={styles.card}>

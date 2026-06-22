@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
@@ -9,6 +10,7 @@ import { Button } from '../../../../components/ui/Button';
 import Animated, { FadeInDown, useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { useCreateComplaint } from '../../../../hooks/useComplaints';
 import { ComplaintCategory, ComplaintUrgency } from '@societyos/shared-types';
+import { apiClient } from '../../../../lib/api-client';
 
 const { width } = Dimensions.get('window');
 
@@ -26,10 +28,12 @@ const URGENCY_LEVELS = [
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function NewComplaintScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [desc, setDesc] = useState('');
   const [category, setCategory] = useState('');
   const [urgency, setUrgency] = useState<ComplaintUrgency>('low');
+  const [copilotResult, setCopilotResult] = useState<any>(null);
   
   const createComplaint = useCreateComplaint();
 
@@ -55,7 +59,7 @@ export default function NewComplaintScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>New Request</Text>
+          <Text style={styles.headerTitle}>{t('new_request')}</Text>
           <TouchableOpacity onPress={() => router.back()} style={styles.closeButton}>
             <X size={24} color={colors.gray[600]} />
           </TouchableOpacity>
@@ -66,7 +70,7 @@ export default function NewComplaintScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Animated.View entering={FadeInDown.delay(100).springify()}>
-            <Text style={styles.sectionTitle}>What type of issue is it?</Text>
+            <Text style={styles.sectionTitle}>{t('what_type_of_issue_is_it')}</Text>
             <View style={styles.categoryGrid}>
               {CATEGORIES.map((cat, index) => {
                 const isSelected = category === cat;
@@ -92,7 +96,7 @@ export default function NewComplaintScreen() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(150).springify()} style={{ marginTop: spacing.xl }}>
-            <Text style={styles.sectionTitle}>Urgency Level</Text>
+            <Text style={styles.sectionTitle}>{t('urgency_level')}</Text>
             <View style={styles.categoryGrid}>
               {URGENCY_LEVELS.map((level) => {
                 const isSelected = urgency === level.value;
@@ -120,33 +124,61 @@ export default function NewComplaintScreen() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(200).springify()} style={{ marginTop: spacing.xl }}>
-            <Text style={styles.sectionTitle}>Details</Text>
+            <Text style={styles.sectionTitle}>{t('details')}</Text>
             
             <Input
               value={desc}
               onChangeText={setDesc}
-              placeholder="Describe the issue in detail..."
+              placeholder={t('describe_the_issue_in_detail')}
               multiline
               numberOfLines={4}
               style={[styles.input, styles.textArea]}
             />
+            
+            <TouchableOpacity 
+              onPress={async () => {
+                if (!desc) return alert('Enter description first!');
+                try {
+                  const res = await apiClient.post('/ai/copilot/complaint', { description: desc });
+                  if (res.data) {
+                    setCategory(res.data.category.charAt(0).toUpperCase() + res.data.category.slice(1));
+                    setUrgency(res.data.urgency);
+                    setCopilotResult(res.data);
+                  }
+                } catch (err) {
+                  alert('Copilot failed to categorize.');
+                }
+              }}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', backgroundColor: colors.green[50], paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginTop: 8 }}
+            >
+              <Sparkles size={16} color={colors.green[700]} style={{ marginRight: 6 }} />
+              <Text style={{ color: colors.green[700], fontWeight: '600' }}>{t('ai_copilot')}</Text>
+            </TouchableOpacity>
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(300).springify()} style={{ marginTop: spacing.xl }}>
-            <Text style={styles.sectionTitle}>Attachments</Text>
+            <Text style={styles.sectionTitle}>{t('attachments')}</Text>
             <TouchableOpacity style={styles.uploadArea}>
               <Camera size={32} color={colors.green[400]} />
-              <Text style={styles.uploadText}>Tap to take a photo</Text>
+              <Text style={styles.uploadText}>{t('tap_to_take_a_photo')}</Text>
             </TouchableOpacity>
           </Animated.View>
 
           {/* AI Banner */}
-          <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.aiBanner}>
-            <Sparkles size={16} color={colors.green[700]} style={{ marginRight: 8 }} />
-            <Text style={styles.aiBannerText}>
-              Your request will be auto-categorized by AI for faster resolution.
-            </Text>
-          </Animated.View>
+          {copilotResult ? (
+            <Animated.View entering={FadeInDown.springify()} style={[styles.aiBanner, { backgroundColor: colors.green[50] }]}>
+              <Sparkles size={16} color={colors.green[700]} style={{ marginRight: 8 }} />
+              <Text style={[styles.aiBannerText, { color: colors.green[800] }]}>
+                AI assigned to <Text style={{ fontWeight: 'bold' }}>{copilotResult.assignedDepartment}</Text>. 
+                Estimated ETA: <Text style={{ fontWeight: 'bold' }}>{copilotResult.eta}</Text>.
+              </Text>
+            </Animated.View>
+          ) : (
+            <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.aiBanner}>
+              <Sparkles size={16} color={colors.green[700]} style={{ marginRight: 8 }} />
+              <Text style={styles.aiBannerText}>{t('your_request_can_be_auto_categ')}</Text>
+            </Animated.View>
+          )}
 
         </ScrollView>
 

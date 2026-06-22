@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
@@ -18,6 +19,7 @@ const services = [
 ];
 
 export default function ServicesScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const containerWidth = Platform.OS === 'web' ? Math.min(width, 600) : width;
@@ -26,8 +28,8 @@ export default function ServicesScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Services</Text>
-        <Text style={styles.headerSubtitle}>Everything you need, in one place</Text>
+        <Text style={styles.headerTitle}>{t('services')}</Text>
+        <Text style={styles.headerSubtitle}>{t('everything_you_need_in_one_pla')}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>

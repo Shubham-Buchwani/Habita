@@ -5,9 +5,11 @@ import { colors, spacing, borderRadius, typography } from '@societyos/ui-tokens'
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { apiClient } from '../../lib/api-client';
+import { useTranslation } from 'react-i18next';
 
 export default function PhoneEntryScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -39,21 +41,21 @@ export default function PhoneEntryScreen() {
       >
         <View style={styles.topSection}>
           <View style={styles.logoPlaceholder}>
-            <Text style={styles.logoText}>Habita</Text>
+            <Text style={styles.logoText}>{t('app_name', { defaultValue: 'Habita' })}</Text>
           </View>
-          <Text style={styles.welcomeText}>Welcome home</Text>
+          <Text style={styles.welcomeText}>{t('welcome')}</Text>
         </View>
         
         <View style={styles.bottomSection}>
-          <Text style={styles.title}>Log in or Sign up</Text>
-          <Text style={styles.subtitle}>Enter your phone number to continue</Text>
+          <Text style={styles.title}>{t('login_to_continue')}</Text>
+          <Text style={styles.subtitle}>{t('enter_phone')}</Text>
           
           <View style={styles.inputWrapper}>
-            <Text style={styles.prefix}>+91</Text>
+            <Text style={styles.prefix}>{t('91')}</Text>
             <Input
               value={phoneNumber}
               onChangeText={setPhoneNumber}
-              placeholder="10-digit mobile number"
+              placeholder={t('mobile_placeholder', { defaultValue: '10-digit mobile number' })}
               keyboardType="number-pad"
               maxLength={10}
               containerStyle={styles.inputContainer}
@@ -62,7 +64,7 @@ export default function PhoneEntryScreen() {
           </View>
           
           <Button 
-            label="Send OTP" 
+            label={t('send_otp')} 
             onPress={handleSendOtp}
             isLoading={isLoading}
             disabled={phoneNumber.length < 10}

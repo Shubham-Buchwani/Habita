@@ -12,7 +12,9 @@ export type UserRole =
   | 'treasurer'
   | 'resident_owner'
   | 'resident_tenant'
-  | 'security_guard';
+  | 'security_guard'
+  | 'security'
+  | 'staff';
 
 export type CommitteeRoleTitle = 'President' | 'Secretary' | 'Treasurer' | 'Member';
 
@@ -131,14 +133,14 @@ export interface LoginEmailDto {
 export interface AuthTokenPayload {
   userId: string;
   phoneNumber?: string | null;
-  email?: string | null;
   societyId?: string;
-  role?: UserRole;
+  role: UserRole;
+  isSystemAdmin?: boolean;
 }
 
 export interface AuthResponse {
   token: string;
-  refreshToken: string;
+  refreshToken?: string;
   user: {
     id: string;
     phoneNumber: string | null;
@@ -146,6 +148,7 @@ export interface AuthResponse {
     name: string | null;
     profilePhotoUrl: string | null;
     isNewUser: boolean;
+    isSystemAdmin?: boolean;
     hasLinkedFlat: boolean;
     societyId?: string | null;
     flats?: Array<{

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
@@ -8,6 +9,7 @@ import { useStaffDetail, useMonthlyAttendance } from '../../../../hooks/useStaff
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 export default function StaffDetailScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   
@@ -27,7 +29,7 @@ export default function StaffDetailScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.white} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Staff Profile</Text>
+        <Text style={styles.headerTitle}>{t('staff_profile')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -45,14 +47,14 @@ export default function StaffDetailScreen() {
             <View style={styles.actionRow}>
               <TouchableOpacity style={styles.actionBtn}>
                 <Phone size={18} color={colors.green[700]} />
-                <Text style={styles.actionText}>Call</Text>
+                <Text style={styles.actionText}>{t('call')}</Text>
               </TouchableOpacity>
             </View>
           </View>
 
           <View style={styles.attendanceSection}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Attendance</Text>
+              <Text style={styles.sectionTitle}>{t('attendance')}</Text>
               <View style={styles.monthSelector}>
                 <CalendarIcon size={16} color={colors.gray[500]} />
                 <Text style={styles.monthText}>
@@ -64,15 +66,15 @@ export default function StaffDetailScreen() {
             <View style={styles.summaryRow}>
               <View style={styles.summaryBox}>
                 <Text style={styles.summaryValue}>{attendance?.summary?.present || 0}</Text>
-                <Text style={styles.summaryLabel}>Present</Text>
+                <Text style={styles.summaryLabel}>{t('present')}</Text>
               </View>
               <View style={styles.summaryBox}>
                 <Text style={styles.summaryValue}>{attendance?.summary?.absent || 0}</Text>
-                <Text style={styles.summaryLabel}>Absent</Text>
+                <Text style={styles.summaryLabel}>{t('absent')}</Text>
               </View>
               <View style={styles.summaryBox}>
                 <Text style={styles.summaryValue}>{attendance?.summary?.halfDay || 0}</Text>
-                <Text style={styles.summaryLabel}>Half Day</Text>
+                <Text style={styles.summaryLabel}>{t('half_day')}</Text>
               </View>
             </View>
 
@@ -105,9 +107,9 @@ export default function StaffDetailScreen() {
             )}
 
             <View style={styles.legendRow}>
-              <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.success.light }]} /><Text style={styles.legendText}>Present</Text></View>
-              <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.error.light }]} /><Text style={styles.legendText}>Absent</Text></View>
-              <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.warning.light }]} /><Text style={styles.legendText}>Half Day</Text></View>
+              <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.success.light }]} /><Text style={styles.legendText}>{t('present')}</Text></View>
+              <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.error.light }]} /><Text style={styles.legendText}>{t('absent')}</Text></View>
+              <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: colors.warning.light }]} /><Text style={styles.legendText}>{t('half_day')}</Text></View>
             </View>
           </View>
         </ScrollView>

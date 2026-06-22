@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, NavLink, Outlet, Navigate, useNavigate } from 'react-router-dom';
-import { LayoutDashboard as LayoutIcon, Wrench as WrenchIcon, Bell as BellIcon, Building2 as BuildingIcon, Users as UsersIcon, CreditCard as CreditCardIcon, UserCheck as UserCheckIcon, Calendar as CalendarIcon, Shield as ShieldIcon } from 'lucide-react';
+import { LayoutDashboard as LayoutIcon, Wrench as WrenchIcon, Bell as BellIcon, Building2 as BuildingIcon, Users as UsersIcon, CreditCard as CreditCardIcon, UserCheck as UserCheckIcon, Calendar as CalendarIcon, Shield as ShieldIcon, Globe } from 'lucide-react';
 
 import DashboardHome from './pages/DashboardHome';
 import ComplaintsPage from './pages/ComplaintsPage';
@@ -13,13 +13,15 @@ import SecurityPage from './pages/SecurityPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import CompleteProfilePage from './pages/CompleteProfilePage';
-
+import SuperadminLayout from './pages/superadmin/SuperadminLayout';
+import SystemSocietiesList from './pages/superadmin/SystemSocietiesList';
+import SystemSocietyDetails from './pages/superadmin/SystemSocietyDetails';
 function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-logo">
         <BuildingIcon size={28} color="#4ADE80" />
-        Society OS
+        Habita
       </div>
       <nav className="nav-menu">
         <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
@@ -51,6 +53,38 @@ function Sidebar() {
         </NavLink>
       </nav>
       <div style={{ marginTop: 'auto', padding: '20px' }}>
+        {(() => {
+          const token = localStorage.getItem('auth_token');
+          if (token) {
+            try {
+              const payload = JSON.parse(atob(token.split('.')[1]));
+              if (payload.isSystemAdmin) {
+                return (
+                  <NavLink 
+                    to="/system-admin" 
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center',
+                      gap: '8px',
+                      width: '100%', 
+                      padding: '10px', 
+                      backgroundColor: 'var(--primary-green)', 
+                      color: 'black', 
+                      borderRadius: '8px',
+                      textDecoration: 'none',
+                      fontWeight: 600,
+                      marginBottom: '12px'
+                    }}
+                  >
+                    <Globe size={16} /> Habita HQ
+                  </NavLink>
+                );
+              }
+            } catch (e) {}
+          }
+          return null;
+        })()}
         <button 
           onClick={() => {
             localStorage.removeItem('auth_token');
@@ -117,6 +151,12 @@ export default function App() {
           <Route path="complaints" element={<ComplaintsPage />} />
           <Route path="notices" element={<NoticesPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
+        </Route>
+
+        {/* Superadmin Routes */}
+        <Route path="/system-admin" element={<SuperadminLayout />}>
+          <Route index element={<SystemSocietiesList />} />
+          <Route path="societies/:id" element={<SystemSocietyDetails />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

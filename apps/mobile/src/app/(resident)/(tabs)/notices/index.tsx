@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
@@ -8,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useNotices } from '../../../../hooks/useNotices';
 
 export default function NoticesListScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { data: notices, isLoading } = useNotices();
 
@@ -17,7 +19,7 @@ export default function NoticesListScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notices</Text>
+        <Text style={styles.headerTitle}>{t('notices')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -44,7 +46,7 @@ export default function NoticesListScreen() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>No notices yet.</Text>
+            <Text style={styles.emptyText}>{t('no_notices_yet')}</Text>
           }
         />
       )}

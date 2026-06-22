@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Dimensions, Platform } from 'react-native';
@@ -14,6 +15,7 @@ const { width } = Dimensions.get('window');
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function HomeScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [userName, setUserName] = useState('Resident');
@@ -26,6 +28,7 @@ export default function HomeScreen() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [activePasses, setActivePasses] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
+  const [aiGreeting, setAiGreeting] = useState('');
 
   const session = useResidentStore(state => state);
   const { setActiveFlat, clearSession } = useResidentStore();
@@ -61,6 +64,14 @@ export default function HomeScreen() {
           apiClient.get('/billing/invoices/pending').then(res => setInvoices(res.data?.data || []));
           apiClient.get('/visitors/passes/active').then(res => setActivePasses(res.data?.data || []));
           apiClient.get('/amenities/bookings/mine').then(res => setBookings(res.data?.data || []));
+          
+          // Fetch AI Dashboard Greeting
+          apiClient.post('/ai/dashboard-greeting', { userName: data.data.name || 'Resident' })
+            .then(res => {
+              if (res.data?.success) {
+                setAiGreeting(res.data.data);
+              }
+            });
         }
       } catch (err) {
         console.error('Failed to load profile data', err);
@@ -84,7 +95,7 @@ export default function HomeScreen() {
           <SafeAreaView>
             <View style={styles.headerTop}>
               <View>
-                <Text style={styles.greeting}>Good Morning,</Text>
+                <Text style={styles.greeting}>{t('good_morning')}</Text>
                 <Text style={styles.userName}>{userName}</Text>
                 <TouchableOpacity style={styles.flatTag} onPress={() => setIsSwitcherOpen(true)}>
                   <Text style={styles.flatTagText}>{flatText}</Text>
@@ -104,7 +115,7 @@ export default function HomeScreen() {
         <View style={styles.innerContent}>
           {isPending ? (
             <View style={styles.pendingCard}>
-              <Text style={styles.pendingTitle}>Pending Approval</Text>
+              <Text style={styles.pendingTitle}>{t('pending_approval')}</Text>
               <Text style={styles.pendingDesc}>
                 Your request to join {flatText} is currently pending approval.
               </Text>
@@ -119,11 +130,11 @@ export default function HomeScreen() {
                       <CreditCard size={20} color={colors.error.main} />
                     </View>
                     <View style={styles.smartCardText}>
-                      <Text style={styles.smartCardTitle}>Dues Pending</Text>
+                      <Text style={styles.smartCardTitle}>{t('dues_pending')}</Text>
                       <Text style={styles.smartCardSub}>₹{overdueInvoices[0].totalDue} due</Text>
                     </View>
                     <TouchableOpacity style={styles.smartCardBtn} onPress={() => router.push('/payments')}>
-                      <Text style={styles.smartCardBtnText}>Pay</Text>
+                      <Text style={styles.smartCardBtnText}>{t('pay')}</Text>
                     </TouchableOpacity>
                   </Animated.View>
                 )}
@@ -134,7 +145,7 @@ export default function HomeScreen() {
                       <UserCheck size={20} color={colors.info.main} />
                     </View>
                     <View style={styles.smartCardText}>
-                      <Text style={styles.smartCardTitle}>Active Visitor</Text>
+                      <Text style={styles.smartCardTitle}>{t('active_visitor')}</Text>
                       <Text style={styles.smartCardSub}>{activePasses[0].visitorName}</Text>
                     </View>
                     <View style={[styles.smartCardBtn, { backgroundColor: colors.info.main }]}>
@@ -174,49 +185,53 @@ export default function HomeScreen() {
                       <Sparkles size={20} color="#4ADE80" strokeWidth={2.5} />
                     </View>
                     <View style={styles.aiTextContainer}>
-                      <Text style={styles.aiTitle}>SocietyOS Assistant</Text>
-                      <Text style={styles.aiSubtitle}>Ask a question or raise a request</Text>
+                      <Text style={styles.aiTitle}>{t('societyos_assistant')}</Text>
+                      {aiGreeting ? (
+                        <Text style={styles.aiSubtitle} numberOfLines={3}>{aiGreeting}</Text>
+                      ) : (
+                        <Text style={styles.aiSubtitle}>{t('ask_a_question_or_raise_a_requ')}</Text>
+                      )}
                     </View>
                     <ChevronRight size={20} color="rgba(255,255,255,0.3)" />
                   </View>
                 </LinearGradient>
               </AnimatedTouchable>
 
-              <Text style={styles.sectionTitle}>Quick Actions</Text>
+              <Text style={styles.sectionTitle}>{t('quick_actions')}</Text>
               <View style={styles.quickActionBar}>
                 <TouchableOpacity style={styles.quickActionItem} onPress={() => router.push('/complaints')}>
                   <View style={styles.quickActionIconBg}>
                     <Wrench size={20} color={colors.green[700]} />
                   </View>
-                  <Text style={styles.quickActionLabel}>Helpdesk</Text>
+                  <Text style={styles.quickActionLabel}>{t('helpdesk')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.quickActionItem} onPress={() => router.push('/visitors')}>
                   <View style={styles.quickActionIconBg}>
                     <UserCheck size={20} color={colors.green[700]} />
                   </View>
-                  <Text style={styles.quickActionLabel}>Visitors</Text>
+                  <Text style={styles.quickActionLabel}>{t('visitors')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.quickActionItem} onPress={() => router.push('/amenities')}>
                   <View style={styles.quickActionIconBg}>
                     <Calendar size={20} color={colors.green[700]} />
                   </View>
-                  <Text style={styles.quickActionLabel}>Amenities</Text>
+                  <Text style={styles.quickActionLabel}>{t('amenities')}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.quickActionItem} onPress={() => router.push('/security')}>
                   <View style={[styles.quickActionIconBg, { backgroundColor: colors.error.light + '20', borderColor: colors.error.light }]}>
                     <Shield size={20} color={colors.error.main} />
                   </View>
-                  <Text style={styles.quickActionLabel}>SOS</Text>
+                  <Text style={styles.quickActionLabel}>{t('sos')}</Text>
                 </TouchableOpacity>
               </View>
 
               <View style={styles.recentActivityHeader}>
-                <Text style={styles.sectionTitle}>Notice Board</Text>
+                <Text style={styles.sectionTitle}>{t('notice_board')}</Text>
                 <TouchableOpacity onPress={() => router.push('/(resident)/notices')}>
-                  <Text style={styles.viewAllText}>View All</Text>
+                  <Text style={styles.viewAllText}>{t('view_all')}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -225,8 +240,8 @@ export default function HomeScreen() {
                   <Megaphone size={20} color={colors.info.main} />
                 </View>
                 <View style={styles.noticeContent}>
-                  <Text style={styles.noticeTitle}>Annual General Meeting</Text>
-                  <Text style={styles.noticeDate}>Tomorrow, 10:00 AM</Text>
+                  <Text style={styles.noticeTitle}>{t('annual_general_meeting')}</Text>
+                  <Text style={styles.noticeDate}>{t('tomorrow_10_00_am')}</Text>
                 </View>
               </View>
 
@@ -235,8 +250,8 @@ export default function HomeScreen() {
                   <Wrench size={20} color={colors.warning.main} />
                 </View>
                 <View style={styles.noticeContent}>
-                  <Text style={styles.noticeTitle}>Water Supply Maintenance</Text>
-                  <Text style={styles.noticeDate}>Today, 2:00 PM - 5:00 PM</Text>
+                  <Text style={styles.noticeTitle}>{t('water_supply_maintenance')}</Text>
+                  <Text style={styles.noticeDate}>{t('today_2_00_pm_5_00_pm')}</Text>
                 </View>
               </View>
             </>
@@ -248,7 +263,7 @@ export default function HomeScreen() {
         <View style={styles.switcherOverlay}>
           <TouchableOpacity style={styles.switcherBackdrop} onPress={() => setIsSwitcherOpen(false)} />
           <Animated.View entering={FadeInDown.springify()} style={styles.switcherModal}>
-            <Text style={styles.switcherTitle}>Switch Flat/Society</Text>
+            <Text style={styles.switcherTitle}>{t('switch_flat_society')}</Text>
             {session.availableFlats.map((flat, idx) => (
               <TouchableOpacity 
                 key={idx} 
@@ -281,11 +296,11 @@ export default function HomeScreen() {
               }}
             >
               <View style={[styles.switcherIcon, { backgroundColor: colors.gray[100] }]}>
-                <Text style={[styles.switcherIconText, { color: colors.gray[500], fontSize: 24 }]}>+</Text>
+                <Text style={[styles.switcherIconText, { color: colors.gray[500], fontSize: 24 }]}>{t('_153')}</Text>
               </View>
               <View>
-                <Text style={styles.switcherItemTitle}>Add New Property</Text>
-                <Text style={styles.switcherItemSubtitle}>Join another flat or society</Text>
+                <Text style={styles.switcherItemTitle}>{t('add_new_property')}</Text>
+                <Text style={styles.switcherItemSubtitle}>{t('join_another_flat_or_society')}</Text>
               </View>
             </TouchableOpacity>
 

@@ -46,7 +46,7 @@ export default function LoginPage({ onLogin }: { onLogin: (hasPhone: boolean) =>
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', backgroundColor: 'var(--bg-dark)' }}>
       <div className="glass-panel" style={{ width: '400px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <h1 style={{ textAlign: 'center', fontSize: '24px', letterSpacing: '-0.5px' }}>Society OS Admin</h1>
+        <h1 style={{ textAlign: 'center', fontSize: '24px', letterSpacing: '-0.5px' }}>Habita HQ</h1>
         <p style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>Login to the Management Dashboard</p>
 
         <div style={{ display: 'flex', gap: '8px' }}>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 // @ts-nocheck
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
@@ -8,6 +9,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../../../lib/api-client';
 
 export default function NoticeDetailScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -40,7 +42,7 @@ export default function NoticeDetailScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={24} color={colors.gray[900]} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Notice</Text>
+        <Text style={styles.headerTitle}>{t('notice')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -65,7 +67,7 @@ export default function NoticeDetailScreen() {
           {hasAck ? (
             <View style={styles.ackBox}>
               <CheckCircle2 size={20} color={colors.success.main} />
-              <Text style={styles.ackText}>You acknowledged this notice.</Text>
+              <Text style={styles.ackText}>{t('you_acknowledged_this_notice')}</Text>
             </View>
           ) : (
             <TouchableOpacity 

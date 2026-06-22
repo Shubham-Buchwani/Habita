@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -7,6 +8,7 @@ import { Button } from '../../components/ui/Button';
 type Role = 'owner' | 'tenant' | 'family';
 
 export default function RoleSelectScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { societyId, blockId, flatId } = useLocalSearchParams<{ societyId: string, blockId: string, flatId: string }>();
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
@@ -67,10 +69,10 @@ export default function RoleSelectScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backText}>← Back</Text>
+          <Text style={styles.backText}>{t('back')}</Text>
         </TouchableOpacity>
-        <Text style={styles.title}>Who are you?</Text>
-        <Text style={styles.subtitle}>Select your relationship to the flat</Text>
+        <Text style={styles.title}>{t('who_are_you')}</Text>
+        <Text style={styles.subtitle}>{t('select_your_relationship_to_th')}</Text>
       </View>
 
       <View style={styles.content}>

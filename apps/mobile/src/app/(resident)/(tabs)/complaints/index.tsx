@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Dimensions, FlatList, ActivityIndicator } from 'react-native';
 import Animated, { FadeInDown, FadeInRight, FadeOutLeft } from 'react-native-reanimated';
@@ -39,6 +40,7 @@ const StatusBadge = ({ status }: { status: string }) => {
 };
 
 export default function ComplaintsListScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'my' | 'society'>('my');
   const { data: complaints, isLoading } = useComplaints();
@@ -80,7 +82,7 @@ export default function ComplaintsListScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Complaints</Text>
+        <Text style={styles.headerTitle}>{t('complaints')}</Text>
       </View>
 
       {/* Tabs */}
@@ -89,13 +91,13 @@ export default function ComplaintsListScreen() {
           style={[styles.tab, activeTab === 'my' && styles.activeTab]}
           onPress={() => setActiveTab('my')}
         >
-          <Text style={[styles.tabText, activeTab === 'my' && styles.activeTabText]}>My Complaints</Text>
+          <Text style={[styles.tabText, activeTab === 'my' && styles.activeTabText]}>{t('my_complaints')}</Text>
         </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.tab, activeTab === 'society' && styles.activeTab]}
           onPress={() => setActiveTab('society')}
         >
-          <Text style={[styles.tabText, activeTab === 'society' && styles.activeTabText]}>Society</Text>
+          <Text style={[styles.tabText, activeTab === 'society' && styles.activeTabText]}>{t('society')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -112,9 +114,7 @@ export default function ComplaintsListScreen() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <Text style={{ textAlign: 'center', color: colors.gray[500], marginTop: 40 }}>
-              No complaints found.
-            </Text>
+            <Text style={{ textAlign: 'center', color: colors.gray[500], marginTop: 40 }}>{t('no_complaints_found')}</Text>
           }
         />
       )}

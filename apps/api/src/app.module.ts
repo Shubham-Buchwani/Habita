@@ -14,6 +14,7 @@ import { CommunityModule } from './modules/community/community.module';
 import { VisitorsModule } from './modules/visitors/visitors.module';
 import { AmenitiesModule } from './modules/amenities/amenities.module';
 import { StaffModule } from './modules/staff/staff.module';
+import { SystemAdminModule } from './modules/system-admin/system-admin.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { StaffModule } from './modules/staff/staff.module';
     VisitorsModule,
     AmenitiesModule,
     StaffModule,
+    SystemAdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

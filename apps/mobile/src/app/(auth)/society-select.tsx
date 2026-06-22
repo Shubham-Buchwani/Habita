@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -6,6 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
 
 export default function SocietySelectScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [societies, setSocieties] = useState<any[]>([]);
@@ -33,13 +35,13 @@ export default function SocietySelectScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Find your Society</Text>
-        <Text style={styles.subtitle}>Search by name or city</Text>
+        <Text style={styles.title}>{t('find_your_society')}</Text>
+        <Text style={styles.subtitle}>{t('search_by_name_or_city')}</Text>
         
         <Input
           value={search}
           onChangeText={setSearch}
-          placeholder="e.g., Green Valley"
+          placeholder={t('e_g_green_valley')}
           containerStyle={styles.searchContainer}
           // leftIcon={<SearchIcon />} // Add icon later
         />
@@ -64,7 +66,7 @@ export default function SocietySelectScreen() {
         )}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No societies found</Text>
+            <Text style={styles.emptyText}>{t('no_societies_found')}</Text>
           </View>
         }
       />

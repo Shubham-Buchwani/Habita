@@ -9,7 +9,7 @@ import * as crypto from 'crypto';
 export class AuthService {
   private supabase: SupabaseClient;
   private readonly logger = new Logger(AuthService.name);
-  private readonly fast2smsKey = process.env.FAST2SMS_API_KEY;
+  private readonly fast2smsKey = null; // process.env.FAST2SMS_API_KEY;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -187,6 +187,7 @@ export class AuthService {
         name: user.name,
         profilePhotoUrl: user.profilePhotoUrl,
         isNewUser,
+        isSystemAdmin: (user as any).isSystemAdmin,
         hasLinkedFlat: user.flatResidencies.length > 0,
         societyId: user.flatResidencies?.[0]?.societyId,
         flats: mappedFlats,
@@ -257,6 +258,7 @@ export class AuthService {
         name: user.name,
         profilePhotoUrl: user.profilePhotoUrl,
         isNewUser,
+        isSystemAdmin: (user as any).isSystemAdmin,
         hasLinkedFlat: user.flatResidencies?.length > 0,
         flats: mappedFlats,
       },
@@ -319,6 +321,7 @@ export class AuthService {
         name: user.name,
         profilePhotoUrl: user.profilePhotoUrl,
         isNewUser: false,
+        isSystemAdmin: (user as any).isSystemAdmin,
         hasLinkedFlat: user.flatResidencies?.length > 0,
         flats: mappedFlats,
       },
@@ -423,6 +426,7 @@ export class AuthService {
         name: user.name,
         profilePhotoUrl: user.profilePhotoUrl,
         isNewUser: false,
+        isSystemAdmin: (user as any).isSystemAdmin,
         hasLinkedFlat: user.flatResidencies?.length > 0,
         flats: mappedFlats,
       }
