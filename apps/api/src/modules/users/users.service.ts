@@ -44,4 +44,12 @@ export class UsersService {
     });
     return { success: true, data: updated };
   }
+
+  async updatePushToken(userId: string, token: string) {
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { fcmToken: token },
+    });
+    return { success: true };
+  }
 }

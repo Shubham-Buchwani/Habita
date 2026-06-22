@@ -19,4 +19,10 @@ export class UsersController {
     const user = req.user as AuthTokenPayload;
     return this.usersService.updateProfile(user.userId, dto);
   }
+
+  @Patch('me/push-token')
+  async updatePushToken(@Req() req: any, @Body() dto: { token: string }) {
+    const user = req.user as AuthTokenPayload;
+    return this.usersService.updatePushToken(user.userId, dto.token);
+  }
 }

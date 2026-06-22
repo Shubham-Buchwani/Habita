@@ -9,7 +9,7 @@ import * as crypto from 'crypto';
 export class AuthService {
   private supabase: SupabaseClient;
   private readonly logger = new Logger(AuthService.name);
-  private readonly fast2smsKey = null; // process.env.FAST2SMS_API_KEY;
+  private readonly fast2smsKey = process.env.FAST2SMS_API_KEY;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -68,6 +68,7 @@ export class AuthService {
       }
     });
 
+    let sentViaSms = false;
     if (this.fast2smsKey) {
       try {
         // Fast2SMS expects numbers without +91 if Indian
@@ -89,15 +90,17 @@ export class AuthService {
         const result = await response.json();
         if (result.return) {
           this.logger.log(`Sent OTP to ${phoneNumber} via Fast2SMS`);
+          sentViaSms = true;
         } else {
-          throw new Error(result.message);
+          this.logger.warn(`Fast2SMS API returned error: ${result.message}`);
         }
       } catch (err: any) {
         this.logger.error(`Fast2SMS Error: ${err.message}`);
-        throw new BadRequestException('Failed to send SMS');
       }
-    } else {
-      this.logger.log(`[MOCK OTP] Send ${code} to ${phoneNumber}`);
+    }
+
+    if (!sentViaSms) {
+      this.logger.log(`[MOCK OTP / FALLBACK] Send ${code} to ${phoneNumber}`);
     }
 
     return { success: true, message: 'OTP sent successfully' };

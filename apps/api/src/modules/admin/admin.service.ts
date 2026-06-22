@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
+import { NotificationsService } from '../notifications/notifications.service';
+
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService
+  ) {}
 
   async getMetrics(context: { societyId: string }) {
     const society = await this.prisma.society.findUnique({
@@ -88,6 +93,25 @@ export class AdminService {
         createdBy: data.createdBy,
       }
     });
+
+    try {
+      const residents = await this.prisma.flatResident.findMany({
+        where: { societyId: context.societyId, status: 'approved' },
+        include: { user: { select: { fcmToken: true } } }
+      });
+      const tokens = Array.from(new Set(residents.map(r => r.user?.fcmToken).filter(Boolean))) as string[];
+      if (tokens.length > 0) {
+        this.notificationsService.sendPushNotification(
+          tokens,
+          `New Notice: ${data.title}`,
+          data.content,
+          { route: '/(resident)/(tabs)/notices', noticeId: notice.id }
+        ).catch(e => console.error('Failed to send notice push', e));
+      }
+    } catch (error) {
+      console.error('Error fetching push tokens for notice:', error);
+    }
+
     return { success: true, data: notice };
   }
 

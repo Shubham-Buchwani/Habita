@@ -16,6 +16,9 @@ import { AmenitiesModule } from './modules/amenities/amenities.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { SystemAdminModule } from './modules/system-admin/system-admin.module';
 
+import { ScheduleModule } from '@nestjs/schedule';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+
 @Module({
   imports: [
     PrismaModule,
@@ -32,6 +35,8 @@ import { SystemAdminModule } from './modules/system-admin/system-admin.module';
     AmenitiesModule,
     StaffModule,
     SystemAdminModule,
+    ScheduleModule.forRoot(),
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
