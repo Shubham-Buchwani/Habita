@@ -14,7 +14,9 @@
     "db:generate": "npm run generate --workspace=packages/database",
     "db:migrate": "npm run migrate --workspace=packages/database",
     "db:push": "npm run push --workspace=packages/database",
-    "db:seed": "npm run seed --workspace=packages/database"
+    "db:seed": "npm run seed --workspace=packages/database",
+    "build:apk": "npm run build:apk --workspace=@societyos/mobile",
+    "build:apk:local": "npm run build:apk:local --workspace=@societyos/mobile"
   },
   "devDependencies": {
     "prettier": "^3.5.0",
