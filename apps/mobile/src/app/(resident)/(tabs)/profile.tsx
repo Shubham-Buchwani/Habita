@@ -8,6 +8,7 @@ import { useResidentStore } from '../../../store/resident-store';
 import { useRouter } from 'expo-router';
 import { apiClient } from '../../../lib/api-client';
 import { useTranslation } from 'react-i18next';
+import { BackgroundPlants } from '../../../components/ui/BackgroundPlants';
 
 export default function ProfileScreen() {
   const { activeFlatId, availableFlats, clearSession } = useResidentStore();
@@ -69,6 +70,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BackgroundPlants />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         
         {/* Profile Header */}

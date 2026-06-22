@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { apiClient } from '../../lib/api-client';
 import { useResidentStore } from '../../store/resident-store';
 import { useTranslation } from 'react-i18next';
+import { BackgroundPlants } from '../../components/ui/BackgroundPlants';
 
 export default function OtpVerifyScreen() {
   const { t } = useTranslation();
@@ -76,6 +77,7 @@ export default function OtpVerifyScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BackgroundPlants />
       <KeyboardAvoidingView 
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

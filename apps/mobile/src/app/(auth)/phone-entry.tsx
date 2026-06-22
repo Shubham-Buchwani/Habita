@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { apiClient } from '../../lib/api-client';
 import { useTranslation } from 'react-i18next';
+import { BackgroundPlants } from '../../components/ui/BackgroundPlants';
 
 export default function PhoneEntryScreen() {
   const router = useRouter();
@@ -35,6 +36,7 @@ export default function PhoneEntryScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BackgroundPlants />
       <KeyboardAvoidingView 
         style={styles.keyboardView}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

@@ -7,7 +7,9 @@ import {
   ViewStyle,
   TextStyle,
   TouchableOpacityProps,
+  View,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { colors, spacing, borderRadius, typography, layout } from '@societyos/ui-tokens';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'whatsapp';
@@ -79,9 +81,20 @@ export const Button: React.FC<ButtonProps> = ({
     <TouchableOpacity
       activeOpacity={0.8}
       disabled={isActuallyDisabled}
-      style={[styles.baseContainer, getContainerStyle(), style]}
+      style={[styles.baseContainer, getContainerStyle(), style, { overflow: 'hidden' }]}
       {...props}
     >
+      {variant === 'primary' && !isActuallyDisabled && (
+        <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>
+          <Svg style={{ position: 'absolute', bottom: -5, right: -10 }} width={60} height={60} viewBox="0 0 50 50">
+            <Path d="M 50 50 Q 20 40 10 10 Q 40 20 50 50 Z" fill={colors.green[600]} opacity={0.5} />
+            <Path d="M 50 50 Q 10 30 0 0 Q 30 10 50 50 Z" fill={colors.green[600]} opacity={0.3} />
+          </Svg>
+          <Svg style={{ position: 'absolute', top: -10, left: -10 }} width={40} height={40} viewBox="0 0 50 50">
+            <Path d="M 0 0 Q 30 10 40 40 Q 10 30 0 0 Z" fill={colors.green[600]} opacity={0.4} />
+          </Svg>
+        </View>
+      )}
       {isLoading ? (
         <ActivityIndicator
           color={

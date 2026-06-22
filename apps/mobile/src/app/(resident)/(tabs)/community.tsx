@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { apiClient } from '../../../lib/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useNotices } from '../../../hooks/useNotices';
+import { BackgroundPlants } from '../../../components/ui/BackgroundPlants';
 
 function useCommunityFeed() {
   return useQuery({
@@ -89,6 +90,7 @@ export default function CommunityScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BackgroundPlants />
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{t('community')}</Text>
       </View>
@@ -178,6 +180,7 @@ export default function CommunityScreen() {
 }
 
 const PollCard = ({ question, options, results }: { question: string; options: string[]; results: number[] }) => {
+  const { t } = useTranslation();
   const [voted, setVoted] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
 

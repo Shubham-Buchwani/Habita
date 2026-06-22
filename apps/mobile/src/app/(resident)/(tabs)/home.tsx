@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiClient } from '../../../lib/api-client';
 import { useResidentStore } from '../../../store/resident-store';
+import { BackgroundPlants } from '../../../components/ui/BackgroundPlants';
 
 const { width } = Dimensions.get('window');
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
@@ -52,7 +53,7 @@ export default function HomeScreen() {
             useResidentStore.getState().setSession({
               ...useResidentStore.getState(),
               availableFlats: data.data.flats,
-            });
+            } as any);
             hasFlat = true;
             setIsPending(targetFlat.status === 'pending');
             setFlatText(`${targetFlat.societyName} • ${targetFlat.flatNumber}`);
@@ -85,6 +86,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BackgroundPlants />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <LinearGradient
           colors={['#064E3B', '#022C22']}
@@ -346,8 +348,8 @@ const styles = StyleSheet.create({
   pendingCard: { alignItems: 'center', padding: spacing.xl, marginTop: spacing.xl, backgroundColor: colors.white, borderRadius: 20, borderWidth: 1, borderColor: colors.gray[200] },
   pendingTitle: { fontSize: 20, fontWeight: 'bold', color: colors.gray[900], marginBottom: spacing.xs },
   pendingDesc: { textAlign: 'center', color: colors.gray[600], lineHeight: 22 },
-  switcherOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 100, justifyContent: 'flex-end' },
-  switcherBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
+  switcherOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 100, justifyContent: 'flex-end' },
+  switcherBackdrop: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.5)' },
   switcherModal: { backgroundColor: colors.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: spacing.xl, paddingBottom: 40 },
   switcherTitle: { ...typography.h3, color: colors.gray[900], marginBottom: spacing.lg },
   switcherItem: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderRadius: borderRadius.lg, marginBottom: spacing.sm, backgroundColor: colors.gray[50], borderWidth: 1, borderColor: colors.gray[200] },
