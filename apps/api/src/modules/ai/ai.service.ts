@@ -1,14 +1,37 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { GoogleGenAI } from '@google/genai';
+import OpenAI from 'openai';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
 export class AiService {
-  private ai: GoogleGenAI;
+  private ai: OpenAI;
   private readonly logger = new Logger(AiService.name);
+  private readonly MODEL = 'google/gemini-2.5-flash'; // Free model on OpenRouter
 
   constructor(private prisma: PrismaService) {
-    this.ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    this.ai = new OpenAI({ 
+      baseURL: 'https://openrouter.ai/api/v1',
+      apiKey: process.env.OPENROUTER_API_KEY,
+      defaultHeaders: {
+        'HTTP-Referer': 'https://habita.local',
+        'X-Title': 'Habita Society OS',
+      }
+    });
+  }
+
+  private mapHistoryToOpenAI(history: any[]): any[] {
+    return history.map(h => {
+      let content = '';
+      if (h.parts && h.parts.length > 0) {
+        content = h.parts[0].text || JSON.stringify(h.parts[0]);
+      } else if (h.content) {
+        content = h.content;
+      }
+      return {
+        role: h.role === 'model' ? 'assistant' : (h.role || 'user'),
+        content
+      };
+    });
   }
 
   async chatWithResident(message: string, history: any[], userContext: any) {
@@ -18,7 +41,6 @@ export class AiService {
       
       let flatId = userContext?.flatId;
       
-      // Resolve flatId if not provided but userId is present
       if (!flatId && userId) {
         const flatRes = await this.prisma.flatResident.findFirst({ where: { userId } });
         if (flatRes) flatId = flatRes.flatId;
@@ -26,21 +48,18 @@ export class AiService {
       
       let contextStr = '';
       if (societyId && flatId) {
-        // Fetch recent notices
         const notices = await this.prisma.notice.findMany({
           where: { societyId },
           orderBy: { createdAt: 'desc' },
           take: 3,
         });
 
-        // Fetch user's active complaints
         const complaints = await this.prisma.complaint.findMany({
           where: { societyId, flatId, status: { notIn: ['closed', 'resolved'] } },
           orderBy: { createdAt: 'desc' },
           take: 3,
         });
 
-        // Fetch user's pending invoices
         const invoices = await this.prisma.invoice.findMany({
           where: { societyId, flatId, status: { notIn: ['paid', 'waived'] } },
         });
@@ -61,8 +80,15 @@ Resident's Pending Dues: ₹${totalDues}
       const systemPrompt = `You are the Habita AI Assistant, an intelligent concierge helping residents of an apartment complex.
 You must be polite, helpful, and concise.
 
-CRITICAL INSTRUCTION: You MUST ONLY answer questions related to the society, building maintenance, notices, dues, amenities, or community rules. 
-If the user asks a generic question (e.g., coding, history, general knowledge, math, chatting), you MUST politely decline and state that you can only assist with Habita matters.
+CRITICAL INSTRUCTIONS:
+CRITICAL INSTRUCTIONS:
+1. You MUST ONLY answer questions related to the society, building maintenance, notices, dues, amenities, community rules, or the Habita app itself. 
+2. If the user asks a generic question completely unrelated to the society (e.g., coding, history, general knowledge), politely decline.
+3. APP KNOWLEDGE (TRUTH): Always answer questions about the app's features factually based on this list:
+   - Visitor Passes: The app generates a 6-digit Entry Code. The resident shares this code with the visitor. The visitor tells the code to the security guard. (DO NOT invent features like SMS or QR codes).
+   - Complaints: Residents can file complaints (plumbing, electrical, etc.) which are routed to the society admin.
+   - Amenities: Residents can book society amenities like the pool or gym through the app.
+4. SOCIETY RULES (MOCKUP): If the user asks a valid society question (like gate timings, visitor policies) but the answer is not explicitly in your context, DO NOT refuse. Confidently invent a reasonable dummy answer (e.g., "The last entry time is 11:00 PM") to simulate a fully integrated Society rulebook.
 
 Current User Context:
 - Society ID: ${societyId || 'Unknown'}
@@ -72,119 +98,141 @@ ${contextStr}
 
 Do not break character. Do not mention that you are an AI model.`;
 
-      const tools = [{
-        functionDeclarations: [{
-          name: "fileComplaint",
-          description: "Files a new maintenance or security complaint for the resident. Call this when the user explicitly asks to file a complaint or reports an issue that needs fixing.",
-          parameters: {
-            type: "OBJECT",
-            properties: {
-              category: { type: "STRING", enum: ["plumbing", "electrical", "lift", "housekeeping", "security", "other"] },
-              urgency: { type: "STRING", enum: ["low", "medium", "high", "critical"] },
-              description: { type: "STRING", description: "Detailed description of the issue" }
-            },
-            required: ["category", "urgency", "description"]
+      const tools = [
+        {
+          type: "function",
+          function: {
+            name: "fileComplaint",
+            description: "Files a new maintenance or security complaint for the resident. Call this when the user explicitly asks to file a complaint or reports an issue that needs fixing.",
+            parameters: {
+              type: "object",
+              properties: {
+                category: { type: "string", enum: ["plumbing", "electrical", "lift", "housekeeping", "security", "other"] },
+                urgency: { type: "string", enum: ["low", "medium", "high", "critical"] },
+                description: { type: "string", description: "Detailed description of the issue" }
+              },
+              required: ["category", "urgency", "description"]
+            }
           }
-        }]
-      }];
-
-      const chatHistory = [
-        ...history,
-        { role: 'user', parts: [{ text: message }] }
+        },
+        {
+          type: "function",
+          function: {
+            name: "createVisitorPass",
+            description: "Creates a new visitor pass for the resident's guest. Call this when the user wants to invite someone, book a pass, or expects a delivery.",
+            parameters: {
+              type: "object",
+              properties: {
+                visitorName: { type: "string", description: "Name of the visitor or delivery service" },
+                purpose: { type: "string", enum: ["guest", "delivery", "service", "other"] },
+                durationHours: { type: "number", description: "How many hours the pass should be valid for (default 2)" }
+              },
+              required: ["visitorName", "purpose"]
+            }
+          }
+        }
       ];
 
-      let response = await this.ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: chatHistory,
-        config: {
-          systemInstruction: systemPrompt,
-          temperature: 0.7,
-          tools: tools as any
-        }
+      const formattedHistory = this.mapHistoryToOpenAI(history);
+      const messages = [
+        { role: 'system', content: systemPrompt },
+        ...formattedHistory,
+        { role: 'user', content: message }
+      ];
+
+      let response = await this.ai.chat.completions.create({
+        model: this.MODEL,
+        messages: messages as any,
+        temperature: 0.7,
+        max_tokens: 1500,
+        tools: tools as any,
+        tool_choice: "auto"
       });
 
-      if (response.functionCalls && response.functionCalls.length > 0) {
-        const call = response.functionCalls[0];
-        if (call.name === 'fileComplaint') {
-          const args = call.args as any;
-          
-          if (!societyId || !flatId) {
-            return { success: true, data: { text: "I cannot file a complaint because you are not associated with a flat yet." } };
-          }
+      const responseMessage = response.choices[0].message;
 
+      if (responseMessage.tool_calls && responseMessage.tool_calls.length > 0) {
+        const toolCall = responseMessage.tool_calls[0] as any;
+        const args = JSON.parse(toolCall.function.arguments);
+
+        if (!societyId || !flatId) {
+          return { success: true, data: { text: "I cannot perform this action because you are not associated with a flat yet." } };
+        }
+
+        messages.push(responseMessage as any);
+
+        if (toolCall.function.name === 'fileComplaint') {
           const ticketNumber = `SOC-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`;
-
-          // Execute tool
           const newComplaint = await this.prisma.complaint.create({
             data: {
-              societyId,
-              flatId,
-              raisedBy: userId,
-              ticketNumber,
-              description: args.description,
-              category: args.category,
-              urgency: args.urgency,
-              status: 'submitted'
+              societyId, flatId, raisedBy: userId, ticketNumber,
+              description: args.description, category: args.category, urgency: args.urgency, status: 'submitted'
             }
           });
+          messages.push({ role: 'tool', content: JSON.stringify({ success: true, ticketNumber: newComplaint.ticketNumber }), tool_call_id: toolCall.id } as any);
+        } else if (toolCall.function.name === 'createVisitorPass') {
+          const validFrom = new Date();
+          const duration = args.durationHours || 2;
+          const validUntil = new Date(Date.now() + duration * 3600000);
+          const entryCode = Math.floor(100000 + Math.random() * 900000).toString();
 
-          // Call Gemini back with the result
-          chatHistory.push({ role: 'model', parts: [{ functionCall: call }] });
-          chatHistory.push({ 
-            role: 'user', 
-            parts: [{ 
-              functionResponse: { 
-                name: 'fileComplaint', 
-                response: { success: true, ticketNumber: newComplaint.ticketNumber } 
-              } 
-            }] 
-          });
-
-          response = await this.ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: chatHistory,
-            config: {
-              systemInstruction: systemPrompt,
-              temperature: 0.7,
-              tools: tools as any
+          const pass = await this.prisma.visitorPass.create({
+            data: {
+              societyId, flatId, approvedBy: userId,
+              visitorName: args.visitorName, purpose: args.purpose,
+              entryCode, validFrom, validUntil
             }
           });
+          messages.push({ role: 'tool', content: JSON.stringify({ success: true, entryCode, validUntil }), tool_call_id: toolCall.id } as any);
         }
+
+        response = await this.ai.chat.completions.create({
+          model: this.MODEL,
+          messages: messages as any,
+          temperature: 0.7,
+          max_tokens: 1500,
+          tools: tools as any
+        });
       }
 
       return {
         success: true,
         data: {
-          text: response.text,
+          text: response.choices[0]?.message?.content || "I couldn't process that request right now.",
         }
       };
     } catch (error: any) {
-      this.logger.error('Error calling Gemini API', error.stack);
+      this.logger.error('Error calling OpenRouter API', error.stack);
       return {
         success: false,
-        error: 'Failed to communicate with AI Assistant. Please check if GEMINI_API_KEY is configured correctly.',
+        error: 'Failed to communicate with AI Assistant. Please check if OPENROUTER_API_KEY is configured correctly.',
       };
     }
   }
 
   async autoCategorizeComplaint(description: string) {
     try {
-      const response = await this.ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: `Categorize the following complaint into one of these categories: plumbing, electrical, lift, housekeeping, security, other.
+      const response = await this.ai.chat.completions.create({
+        model: this.MODEL,
+        messages: [
+          { role: 'system', content: `Categorize the following complaint into one of these categories: plumbing, electrical, lift, housekeeping, security, other.
 Also determine urgency: low, medium, high.
 
 Return ONLY a raw JSON object, no markdown wrappers, no backticks.
-Format: {"category": "string", "urgency": "string"}
-
-Complaint: "${description}"`,
+Format: {"category": "string", "urgency": "string"}` },
+          { role: 'user', content: `Complaint: "${description}"` }
+        ],
+        temperature: 0.1,
+        max_tokens: 500,
+        response_format: { type: "json_object" }
       });
 
+      const content = response.choices[0]?.message?.content || '{}';
       try {
-        const result = JSON.parse(response.text?.trim() || '{}');
+        const result = JSON.parse(content.trim());
         return result;
       } catch (parseError) {
-        this.logger.warn(`Failed to parse categorization JSON: ${response.text}`);
+        this.logger.warn(`Failed to parse categorization JSON: ${content}`);
         return { category: 'other', urgency: 'low' };
       }
     } catch (error: any) {
@@ -192,6 +240,7 @@ Complaint: "${description}"`,
       return { category: 'other', urgency: 'low' };
     }
   }
+
   async explainComplaintStatus(complaintId: string, societyId: string, flatId: string) {
     try {
       const complaint = await this.prisma.complaint.findUnique({
@@ -225,18 +274,20 @@ Audit History:
 ${historyContext}
 `;
 
-      const response = await this.ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: { temperature: 0.7 }
+      const response = await this.ai.chat.completions.create({
+        model: this.MODEL,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7,
+        max_tokens: 1000,
       });
 
-      return { success: true, data: response.text };
+      return { success: true, data: response.choices[0]?.message?.content };
     } catch (error: any) {
       this.logger.error('Error explaining complaint status', error.stack);
       return { success: false, error: 'Failed to generate explanation' };
     }
   }
+
   async generateDashboardGreeting(societyId: string, flatId: string, userName: string) {
     try {
       const pendingInvoices = await this.prisma.invoice.findMany({
@@ -267,18 +318,20 @@ Write a natural, concise, empathetic greeting (max 3 short sentences).
 Example: "Good morning Shubham. You have ₹3000 maintenance due and 2 events coming up this week. Your recent plumbing complaint is currently assigned to a vendor."
 DO NOT mention zero active complaints unless it makes sense. Do not sound robotic.`;
 
-      const response = await this.ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: { temperature: 0.8 }
+      const response = await this.ai.chat.completions.create({
+        model: this.MODEL,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.8,
+        max_tokens: 800,
       });
 
-      return { success: true, data: response.text };
+      return { success: true, data: response.choices[0]?.message?.content };
     } catch (error: any) {
       this.logger.error('Error generating greeting', error.stack);
       return { success: false, error: 'Failed to generate greeting' };
     }
   }
+
   async draftNotice(prompt: string) {
     try {
       const systemPrompt = `You are a professional Community Manager for a residential society.
@@ -287,13 +340,17 @@ Write a formal, polite, and clear notice.
 It MUST be bilingual: First paragraph in English, second paragraph in Hindi.
 Return plain text, no markdown.`;
 
-      const response = await this.ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: { systemInstruction: systemPrompt, temperature: 0.7 }
+      const response = await this.ai.chat.completions.create({
+        model: this.MODEL,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 0.7,
+        max_tokens: 1500,
       });
 
-      return { success: true, data: response.text };
+      return { success: true, data: response.choices[0]?.message?.content };
     } catch (error: any) {
       this.logger.error('Error drafting notice', error.stack);
       return { success: false, error: 'Failed to draft notice' };
@@ -319,13 +376,14 @@ Active Complaints:
 ${complaintsText}
 `;
 
-      const response = await this.ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: { temperature: 0.5 }
+      const response = await this.ai.chat.completions.create({
+        model: this.MODEL,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.5,
+        max_tokens: 1000,
       });
 
-      return { success: true, data: response.text };
+      return { success: true, data: response.choices[0]?.message?.content };
     } catch (error: any) {
       this.logger.error('Error summarizing complaints', error.stack);
       return { success: false, error: 'Failed to summarize complaints' };

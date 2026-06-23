@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useVisitorPasses, useCancelVisitorPass } from '../../../../hooks/useVisitors';
 
 const PassCard = ({ item, index, onCancel }: any) => {
+  const { t } = useTranslation();
   const isExpired = new Date(item.validUntil).getTime() < Date.now();
   const isActive = item.status === 'active' && !isExpired;
 

@@ -275,7 +275,7 @@ export class AdminService {
       return {
         id: v.id,
         name: v.visitorName,
-        flat: v.flat.flatNumber,
+        flat: v.flat?.flatNumber || 'N/A',
         purpose: v.purpose,
         status: v.entryAt && !v.exitAt ? 'Inside' : (v.exitAt ? 'Exited' : 'Expected'),
         time: v.entryAt ? v.entryAt.toISOString() : v.validFrom.toISOString()
@@ -303,8 +303,8 @@ export class AdminService {
 
     const mapped = bookings.map(b => ({
       id: b.id,
-      amenity: b.amenity.name,
-      resident: b.user.name || 'Resident',
+      amenity: b.amenity?.name || 'Unknown',
+      resident: b.user?.name || 'Resident',
       time: `${b.slotStart.getHours().toString().padStart(2, '0')}:${b.slotStart.getMinutes().toString().padStart(2, '0')}`,
       status: b.status
     }));
