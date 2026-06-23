@@ -334,7 +334,11 @@ export class AdminService {
         id: s.id,
         name: s.name,
         role: s.role.replace('_', ' '),
+        rawRole: s.role,
         shift: s.shift || 'Any',
+        phoneNumber: s.phoneNumber || '',
+        salary: s.salary || 0,
+        isActive: s.isActive,
         status: isPresent ? 'Present' : 'Absent',
         checkIn: isPresent ? s.attendance[0].inTime : '-'
       };

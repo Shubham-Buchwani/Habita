@@ -13,18 +13,32 @@ import SecurityPage from './pages/SecurityPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import CompleteProfilePage from './pages/CompleteProfilePage';
+import PhotosPage from './pages/PhotosPage';
 import SuperadminLayout from './pages/superadmin/SuperadminLayout';
 import SystemSocietiesList from './pages/superadmin/SystemSocietiesList';
 import SystemSocietyDetails from './pages/superadmin/SystemSocietyDetails';
 function Sidebar() {
+  const token = localStorage.getItem('auth_token');
+  let hasSocietyId = false;
+  let isSystemAdmin = false;
+  
+  if (token) {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      hasSocietyId = !!payload.societyId;
+      isSystemAdmin = !!payload.isSystemAdmin;
+    } catch (e) {}
+  }
+
   return (
     <aside className="sidebar">
       <div className="sidebar-logo">
         <BuildingIcon size={28} color="#4ADE80" />
         Habita
       </div>
-      <nav className="nav-menu">
-        <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
+      {hasSocietyId && (
+        <nav className="nav-menu">
+          <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
           <LayoutIcon size={20} /> Dashboard
         </NavLink>
         <NavLink to="/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
@@ -45,46 +59,39 @@ function Sidebar() {
         <NavLink to="/complaints" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <WrenchIcon size={20} /> Complaints
         </NavLink>
+        <NavLink to="/photos" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <LayoutIcon size={20} /> Photos
+        </NavLink>
         <NavLink to="/notices" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <BellIcon size={20} /> Notices
         </NavLink>
         <NavLink to="/approvals" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <UsersIcon size={20} /> Approvals
         </NavLink>
-      </nav>
+        </nav>
+      )}
       <div style={{ marginTop: 'auto', padding: '20px' }}>
-        {(() => {
-          const token = localStorage.getItem('auth_token');
-          if (token) {
-            try {
-              const payload = JSON.parse(atob(token.split('.')[1]));
-              if (payload.isSystemAdmin) {
-                return (
-                  <NavLink 
-                    to="/system-admin" 
-                    style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center',
-                      gap: '8px',
-                      width: '100%', 
-                      padding: '10px', 
-                      backgroundColor: 'var(--primary-green)', 
-                      color: 'black', 
-                      borderRadius: '8px',
-                      textDecoration: 'none',
-                      fontWeight: 600,
-                      marginBottom: '12px'
-                    }}
-                  >
-                    <Globe size={16} /> Habita HQ
-                  </NavLink>
-                );
-              }
-            } catch (e) {}
-          }
-          return null;
-        })()}
+        {isSystemAdmin && (
+          <NavLink 
+            to="/system-admin" 
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              gap: '8px',
+              width: '100%', 
+              padding: '10px', 
+              backgroundColor: 'var(--primary-green)', 
+              color: 'black', 
+              borderRadius: '8px',
+              textDecoration: 'none',
+              fontWeight: 600,
+              marginBottom: '12px'
+            }}
+          >
+            <Globe size={16} /> Habita HQ
+          </NavLink>
+        )}
         <button 
           onClick={() => {
             localStorage.removeItem('auth_token');
@@ -116,6 +123,14 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   if (!token) {
     return <Navigate to="/login" replace />;
   }
+
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    if (payload.isSystemAdmin && !payload.societyId) {
+      return <Navigate to="/system-admin" replace />;
+    }
+  } catch (e) {}
+
   return <>{children}</>;
 }
 
@@ -151,6 +166,7 @@ export default function App() {
           <Route path="complaints" element={<ComplaintsPage />} />
           <Route path="notices" element={<NoticesPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
+          <Route path="photos" element={<PhotosPage />} />
         </Route>
 
         {/* Superadmin Routes */}

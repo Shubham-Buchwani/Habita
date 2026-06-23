@@ -165,6 +165,7 @@ export class AuthService {
       phoneNumber: user.phoneNumber,
       email: user.email,
       societyId: user.flatResidencies?.[0]?.societyId,
+      isSystemAdmin: user.isSystemAdmin,
     });
 
     // Generate and store refresh token
@@ -240,6 +241,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       phoneNumber: user.phoneNumber,
+      isSystemAdmin: user.isSystemAdmin,
     });
 
     const mappedFlats = user.flatResidencies?.map((r: any) => ({
@@ -303,6 +305,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       phoneNumber: user.phoneNumber,
+      isSystemAdmin: user.isSystemAdmin,
     });
 
     const mappedFlats = user.flatResidencies?.map((r: any) => ({
@@ -347,6 +350,7 @@ export class AuthService {
       sub: updated.id,
       email: updated.email,
       phoneNumber: updated.phoneNumber,
+      isSystemAdmin: updated.isSystemAdmin,
     });
 
     return { success: true, token, user: updated };

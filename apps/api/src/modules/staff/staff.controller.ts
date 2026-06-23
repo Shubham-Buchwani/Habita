@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Param, Body, Req, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Param, Body, Req, Query, UseGuards } from '@nestjs/common';
 import { StaffService } from './staff.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantScopeGuard } from '../auth/tenant-scope.guard';
@@ -27,6 +27,24 @@ export class StaffController {
   @Get(':id')
   async getStaffDetail(@Param('id') id: string) {
     return this.staffService.getStaffDetail(id);
+  }
+
+  @Post()
+  async createStaff(@Req() req: any, @Body() dto: any) {
+    const societyId = await this.getSocietyId(req.user.userId, req.headers['x-society-id'] || req.user.societyId);
+    return this.staffService.createStaff(societyId, dto);
+  }
+
+  @Patch(':id')
+  async updateStaff(@Param('id') id: string, @Req() req: any, @Body() dto: any) {
+    const societyId = await this.getSocietyId(req.user.userId, req.headers['x-society-id'] || req.user.societyId);
+    return this.staffService.updateStaff(id, societyId, dto);
+  }
+
+  @Delete(':id')
+  async deleteStaff(@Param('id') id: string, @Req() req: any) {
+    const societyId = await this.getSocietyId(req.user.userId, req.headers['x-society-id'] || req.user.societyId);
+    return this.staffService.deleteStaff(id, societyId);
   }
 
   @Post(':id/attendance')

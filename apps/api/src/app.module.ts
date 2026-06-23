@@ -18,6 +18,7 @@ import { SystemAdminModule } from './modules/system-admin/system-admin.module';
 
 import { ScheduleModule } from '@nestjs/schedule';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { GalleryModule } from './modules/gallery/gallery.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     SystemAdminModule,
     ScheduleModule.forRoot(),
     NotificationsModule,
+    GalleryModule,
   ],
   controllers: [AppController],
   providers: [AppService],

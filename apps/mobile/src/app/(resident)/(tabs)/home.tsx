@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Dimensions, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
-import { Bell, CreditCard, Wrench, FileText, Calendar, Sparkles, ChevronRight, LogOut, CheckCircle2, Shield, UserCheck, Megaphone } from 'lucide-react-native';
+import { Bell, CreditCard, Wrench, FileText, Calendar, Sparkles, ChevronRight, LogOut, CheckCircle2, Shield, UserCheck, Megaphone, Camera } from 'lucide-react-native';
 import { colors, spacing, typography, borderRadius, shadows } from '@societyos/ui-tokens';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -228,7 +228,31 @@ export default function HomeScreen() {
                   </View>
                   <Text style={styles.quickActionLabel}>{t('sos')}</Text>
                 </TouchableOpacity>
+
               </View>
+
+              <View style={styles.recentActivityHeader}>
+                <Text style={styles.sectionTitle}>{t('highlights', { defaultValue: 'Highlights' })}</Text>
+                <TouchableOpacity onPress={() => router.push('/(resident)/photos')}>
+                  <Text style={styles.viewAllText}>{t('view_gallery', { defaultValue: 'View Gallery' })}</Text>
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.xl, marginHorizontal: -spacing.xl, paddingHorizontal: spacing.xl }}>
+                <TouchableOpacity onPress={() => router.push('/(resident)/photos')} style={{ width: 140, height: 180, borderRadius: borderRadius.lg, backgroundColor: colors.gray[200], overflow: 'hidden', marginRight: spacing.md }}>
+                  <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '50%', justifyContent: 'flex-end', padding: spacing.sm }}>
+                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Diwali 2026</Text>
+                    <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>12 photos</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push('/(resident)/photos')} style={{ width: 140, height: 180, borderRadius: borderRadius.lg, backgroundColor: colors.gray[200], overflow: 'hidden', marginRight: spacing.md }}>
+                  <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '50%', justifyContent: 'flex-end', padding: spacing.sm }}>
+                    <Text style={{ color: 'white', fontWeight: 'bold' }}>Holi Celebration</Text>
+                    <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>8 photos</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+                <View style={{ width: spacing.xl }} />
+              </ScrollView>
 
               <View style={styles.recentActivityHeader}>
                 <Text style={styles.sectionTitle}>{t('notice_board')}</Text>
@@ -341,8 +365,8 @@ const styles = StyleSheet.create({
   aiTitle: { ...typography.h3, color: colors.white, marginBottom: 2 },
   aiSubtitle: { ...typography.caption, color: 'rgba(255,255,255,0.7)' },
   sectionTitle: { ...typography.h3, color: colors.gray[900], marginBottom: spacing.lg },
-  quickActionBar: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.xl },
-  quickActionItem: { alignItems: 'center', width: '22%' },
+  quickActionBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-start', marginBottom: spacing.xl },
+  quickActionItem: { alignItems: 'center', width: '22%', marginBottom: spacing.sm },
   quickActionIconBg: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.green[50], justifyContent: 'center', alignItems: 'center', marginBottom: 8, borderWidth: 1, borderColor: colors.green[100] },
   quickActionLabel: { ...typography.caption, fontWeight: '600', color: colors.gray[800], textAlign: 'center' },
   pendingCard: { alignItems: 'center', padding: spacing.xl, marginTop: spacing.xl, backgroundColor: colors.white, borderRadius: 20, borderWidth: 1, borderColor: colors.gray[200] },

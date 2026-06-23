@@ -59,6 +59,7 @@ model Society {
   nocRequests       NocRequest[]
   visitorPasses     VisitorPass[]
   communityPosts    CommunityPost[]
+  galleryAlbums     GalleryAlbum[]
 
   @@map("societies")
 }
@@ -164,6 +165,7 @@ model User {
   visitorApprovals   VisitorPass[]
   postsWritten       CommunityPost[]   @relation("PostsWritten")
   commentsWritten    PostComment[]     @relation("CommentsWritten")
+  galleryPhotos      GalleryPhoto[]
 
   @@map("users")
 }
@@ -713,4 +715,35 @@ model PostComment {
 
   @@index([postId, createdAt(sort: Asc)])
   @@map("post_comments")
+}
+
+// ============================================
+// 11. GALLERY & PHOTOS
+// ============================================
+
+model GalleryAlbum {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  societyId String   @map("society_id") @db.Uuid
+  title     String
+  coverUrl  String?  @map("cover_url")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  photos  GalleryPhoto[]
+
+  @@map("gallery_albums")
+}
+
+model GalleryPhoto {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  albumId   String   @map("album_id") @db.Uuid
+  url       String
+  caption   String?
+  uploadedBy String  @map("uploaded_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  album    GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  uploader User         @relation(fields: [uploadedBy], references: [id])
+
+  @@map("gallery_photos")
 }

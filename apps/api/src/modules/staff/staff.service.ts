@@ -42,6 +42,36 @@ export class StaffService {
     return { success: true, data: staff };
   }
 
+  async createStaff(societyId: string, dto: { name: string; role: string; phoneNumber?: string; shift?: string; salary?: number }) {
+    const staff = await this.prisma.staff.create({
+      data: {
+        societyId,
+        name: dto.name,
+        role: dto.role,
+        phoneNumber: dto.phoneNumber,
+        shift: dto.shift,
+        salary: dto.salary,
+        isActive: true,
+      },
+    });
+    return { success: true, data: staff };
+  }
+
+  async updateStaff(staffId: string, societyId: string, dto: { name?: string; role?: string; phoneNumber?: string; shift?: string; salary?: number; isActive?: boolean }) {
+    const staff = await this.prisma.staff.update({
+      where: { id: staffId, societyId },
+      data: dto,
+    });
+    return { success: true, data: staff };
+  }
+
+  async deleteStaff(staffId: string, societyId: string) {
+    await this.prisma.staff.delete({
+      where: { id: staffId, societyId },
+    });
+    return { success: true, data: { deleted: true } };
+  }
+
   async markAttendance(staffId: string, societyId: string, dto: {
     date: string;
     status: string;
