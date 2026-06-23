@@ -187,7 +187,7 @@ export default function HomeScreen() {
                       <Sparkles size={20} color="#4ADE80" strokeWidth={2.5} />
                     </View>
                     <View style={styles.aiTextContainer}>
-                      <Text style={styles.aiTitle}>{t('societyos_assistant')}</Text>
+                      <Text style={styles.aiTitle}>{t('habita_assistant', { defaultValue: 'Habita Assistant' })}</Text>
                       {aiGreeting ? (
                         <Text style={styles.aiSubtitle} numberOfLines={3}>{aiGreeting}</Text>
                       ) : (

@@ -95,7 +95,7 @@ const BohoPlantC = ({ style, opacity = 1 }: { style: any, opacity?: number }) =>
 
 export const BackgroundPlants = () => {
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: -1, overflow: 'hidden' }]} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
       {/* Top Left Peeking - Variant A */}
       <BohoPlantA style={{ position: 'absolute', top: -30, left: -40, transform: [{ rotate: '130deg' }, { scale: 0.8 }] }} opacity={0.8} />
       
