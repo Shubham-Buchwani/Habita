@@ -59,7 +59,7 @@ export default function DashboardHome() {
 }
 
 function AIInsightsWidget() {
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['aiComplaintSummary'],
     queryFn: async () => {
       const response = await apiClient.post('/ai/committee/summarize-complaints');

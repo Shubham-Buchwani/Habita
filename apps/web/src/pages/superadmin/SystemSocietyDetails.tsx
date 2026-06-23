@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { apiClient } from '../../lib/api-client';
-import { Building2, ArrowLeft, Users, Shield, Plus } from 'lucide-react';
+import { ArrowLeft, Shield, Plus } from 'lucide-react';
 
 export default function SystemSocietyDetails() {
   const { id } = useParams();
