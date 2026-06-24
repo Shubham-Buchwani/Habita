@@ -1,5 +1,0 @@
-{
-  "installCommand": "npm install --include=dev",
-  "buildCommand": "turbo run build --filter=web && cp -R apps/web/dist ./dist",
-  "outputDirectory": "dist"
-}
