@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "npm install vite @vitejs/plugin-react typescript",
-    "build": "tsc -b && vite build && node -e \"require('fs').cpSync('dist', '../../dist', { recursive: true })\"",
+    "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },
