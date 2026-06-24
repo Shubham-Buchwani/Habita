@@ -7,7 +7,7 @@
     "dev": "vite",
     "prebuild": "npm install vite @vitejs/plugin-react typescript",
     "build": "tsc -b && vite build",
-    "postbuild": "npx cp-cli dist ../../dist",
+    "postbuild": "node -e \"require('fs').cpSync('dist', '../../dist', { recursive: true })\"",
     "lint": "eslint .",
     "preview": "vite preview"
   },
