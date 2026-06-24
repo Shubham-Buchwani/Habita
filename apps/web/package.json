@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "npm install vite @vitejs/plugin-react typescript",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
