@@ -8,7 +8,6 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "vercel-build": "turbo run build --filter=web --no-cache && cp -R apps/web/dist ./dist",
     "lint": "turbo lint",
     "test": "turbo test",
     "clean": "turbo clean",
