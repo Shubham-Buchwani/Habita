@@ -1,4 +1,4 @@
 {
-  "buildCommand": "npm run build --workspace=web && node -e \"require('fs').cpSync('apps/web/dist', 'dist', { recursive: true })\"",
+  "buildCommand": "npm run build --workspace=web",
   "installCommand": "npm install --include=dev"
 }
